@@ -45,8 +45,8 @@ try:
 except ImportError:
     _CCDPROC_OK = False
 
-VERSION = "2.2.2"
-BUILD   = "20260829"
+VERSION = "2.2.3"
+BUILD   = "20261208"
 
 GITHUB_URL = "https://github.com/ArtTrail/FITS-Calibrator"
 ASTAP_DOWNLOAD_URL = "https://www.hnsky.org/astap.htm"
@@ -594,35 +594,46 @@ class FITSWatcher(FileSystemEventHandler):
     def cancel(self):
         self._cancelled.set()
 
-    def build_masters(self):
+    def build_masters(self) -> bool:
+        """Load (master mode) or build (raw mode) every calibration master the user enabled.
+        Returns False if ANY enabled master could not be loaded/built — the caller must then stop
+        before processing a single frame. Previously a configured master file that no longer
+        existed was skipped silently (no log line, no warning) and every frame was still reported
+        "Calibrated" without it (a moved master flat left a whole night un-flat-fielded)."""
         if not self.cal_enabled or not _CCDPROC_OK:
-            return
-        if self.cal_source == "master":
-            if self.darks_dir and self.darks_dir.is_file():
+            return True
+        ok = True
+        kinds = (("dark", self.darks_dir, "_master_dark", "Dark"),
+                 ("flat", self.flats_dir, "_master_flat", "Flat"),
+                 ("bias", self.bias_dir,  "_master_bias", "Bias"))
+        for kind, path, attr, label in kinds:
+            if not path:
+                continue                      # this frame type is disabled / not set
+            if self.cal_source == "master":
+                if not path.is_file():
+                    self.logger.error(f"Master {kind} not found: {path}")
+                    ok = False
+                    continue
                 try:
-                    self._master_dark = CCDData.read(str(self.darks_dir), unit=u.adu)
-                    self.logger.success(f"Loaded master dark: {self.darks_dir.name}")
+                    setattr(self, attr, CCDData.read(str(path), unit=u.adu))
+                    self.logger.success(f"Loaded master {kind}: {path.name}")
                 except Exception as e:
-                    self.logger.error(f"Cannot load master dark: {e}")
-            if self.flats_dir and self.flats_dir.is_file():
-                try:
-                    self._master_flat = CCDData.read(str(self.flats_dir), unit=u.adu)
-                    self.logger.success(f"Loaded master flat: {self.flats_dir.name}")
-                except Exception as e:
-                    self.logger.error(f"Cannot load master flat: {e}")
-            if self.bias_dir and self.bias_dir.is_file():
-                try:
-                    self._master_bias = CCDData.read(str(self.bias_dir), unit=u.adu)
-                    self.logger.success(f"Loaded master bias: {self.bias_dir.name}")
-                except Exception as e:
-                    self.logger.error(f"Cannot load master bias: {e}")
-        else:
-            if self.darks_dir:
-                self._master_dark = build_master(self.darks_dir, "Dark", self.logger)
-            if self.flats_dir:
-                self._master_flat = build_master(self.flats_dir, "Flat", self.logger)
-            if self.bias_dir:
-                self._master_bias = build_master(self.bias_dir,  "Bias", self.logger)
+                    self.logger.error(f"Cannot load master {kind} ({path}): {e}")
+                    ok = False
+            else:
+                if not path.is_dir():
+                    self.logger.error(f"{label} frames folder not found: {path}")
+                    ok = False
+                    continue
+                master = build_master(path, label, self.logger)
+                if master is None:
+                    self.logger.error(f"Could not build the {kind} master from {path}")
+                    ok = False
+                setattr(self, attr, master)
+        if not ok:
+            self.logger.error("Calibration stopped — no frames were processed. Fix or untick the "
+                              "missing master above, then start again.")
+        return ok
 
     def scan_existing_files(self):
         existing = [
@@ -1714,6 +1725,13 @@ class App:
                        lmargin1=14, lmargin2=14, spacing3=3)
 
         history = [
+            ("v2.2.3 — 2026-12-08",
+             "• Fixed (#14): a calibration master file that no longer exists (e.g. moved to "
+             "another folder) was skipped silently — no warning — and every frame was still "
+             "reported Calibrated without it. Now, if any enabled master (dark, flat or bias) is "
+             "missing or unreadable, or a raw-frames folder is missing or empty, calibration "
+             "stops before processing any frame, the log names the missing file, and the status "
+             "shows \"✗ Missing calibration master\". Monitoring also stops watching."),
             ("v2.2.2 — 2026-08-29",
              "• Platesolve now retries a failed directed solve with a full blind (180°, "
              "auto-FOV) search before giving up, via a new \"Retry with full blind search if "
@@ -2202,7 +2220,12 @@ class App:
 
     def _init_pipeline(self):
         if self.watcher:
-            self.watcher.build_masters()
+            if not self.watcher.build_masters():
+                # A configured master is missing/unreadable: stop watching rather than calibrate
+                # new frames without it.
+                self.root.after(0, self._stop)
+                self.root.after(0, self._update_status, "✗ Missing calibration master", C_ERR)
+                return
             self.watcher.scan_existing_files()
 
     def _stop(self):
@@ -2403,10 +2426,15 @@ class App:
         threading.Thread(target=self._batch_pipeline, daemon=True).start()
 
     def _batch_pipeline(self):
+        failed = False
         if self._batch_watcher:
-            self._batch_watcher.build_masters()
-            self._batch_watcher.scan_existing_files()
+            if self._batch_watcher.build_masters():
+                self._batch_watcher.scan_existing_files()
+            else:
+                failed = True
         self.root.after(0, self._batch_done)
+        if failed:
+            self.root.after(0, self._update_status, "✗ Missing calibration master", C_ERR)
 
     def _batch_cancel(self):
         if self._batch_watcher:

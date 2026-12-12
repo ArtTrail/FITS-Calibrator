@@ -62,6 +62,7 @@ Input Dir → Calibrated/image_CAL.fits (plate-solved in place, no separate WCS 
 
 | Version | Date       | Notes                                      |
 |---------|------------|--------------------------------------------|
+| 2.2.3   | 2026-12-08 | Fixed #14: a missing or unreadable calibration master (or a missing/empty raw-frames folder) no longer gets skipped silently — calibration stops before processing any frame and the log names the missing file |
 | 2.2.2   | 2026-08-29 | Platesolve retries a failed directed solve with a full blind (180°, auto-FOV) search before giving up (new toggle, default on) — fixes total solve failure when the FITS header RA/DEC is significantly wrong (mount sync/pointing error), which put the true field outside the directed search radius; on any successful solve, RA/DEC header keywords are now overwritten with the solved field-center position (ASTAP's -update never corrected them itself) |
 | 2.2.1   | 2026-07-26 | Data/Control tabs; window size reduced ~40%; ASTAP install helper (auto-detect, download link, executable + catalog detection); per-field calibration-folder browse memory; fixed Schedule Stop never firing; Schedule Start "time already passed" prompt (start now vs. tomorrow); Enable Calibration text wrapping fix; User Guide audited + Appendix added on calibration packages/methods |
 | 2.2.0   | 2026-03-28 | Added "Use master files" toggle; UI sizing improvements |
