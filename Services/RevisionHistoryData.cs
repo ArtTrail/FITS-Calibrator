@@ -11,7 +11,7 @@ public static class RevisionHistoryData
 {
     public static readonly RevisionEntry[] All =
     [
-        new("3.0.0", "2026-12-08",
+        new("3.0.0", "2026-12-11",
         [
             "• New: FITS Calibrator is now a native C# application, like StarFix, VariLab and TransitLab. It no longer needs Python, astropy or ccdproc, starts in a moment, and runs on Windows, macOS (Apple silicon and Intel) and Linux.",
             "• Same results: calibration does exactly what the Python versions did. Bias subtract, dark subtract and flat correct (divided by the flat's mean) run in the same order with the same arithmetic. Masters are combined with the same one-pass 5σ (or your σ) clipped median. Output files are float32 with the same header, including ccdproc's history keywords. On a test night (M15, V), calibrated frames and a saved master flat were byte-for-byte identical to version 2.2.3's.",
