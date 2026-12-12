@@ -57,8 +57,7 @@ Python. Its calibration reproduces version 2.x (Python/ccdproc) exactly; see the
 
 ## Download
 
-Get it from the [Releases](https://github.com/ArtTrail/FITS-Calibrator/releases) page. Version 3.0.0 is not released yet;
-until it is, the latest release is 2.2.2 (Python). Version 3.0.0 will come as:
+From the [latest release](https://github.com/ArtTrail/FITS-Calibrator/releases/latest):
 
 | Platform | File |
 |---|---|
