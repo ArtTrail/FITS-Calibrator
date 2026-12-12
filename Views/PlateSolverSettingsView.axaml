@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             xmlns:conv="using:FitsCalibrator.Converters"
+             x:DataType="vm:PlateSolverSettingsViewModel"
+             x:Class="FitsCalibrator.Views.PlateSolverSettingsView">
+
+    <UserControl.Resources>
+        <conv:StatusBrushConverter x:Key="StatusBrush"/>
+    </UserControl.Resources>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22,28,20" Spacing="16">
+
+            <TextBlock Classes="hint" TextWrapping="Wrap"
+                       Text="Where each plate solver is installed. Which one is used first, and which one is tried if it fails, is chosen on the Plate Solve tab. FITS Calibrator runs the solvers as separate programs; neither is installed with it."/>
+
+            <!-- ── ASTAP ───────────────────────────────────────────────────── -->
+            <Border BorderBrush="{StaticResource BrushSep}" BorderThickness="1" CornerRadius="4" Padding="16,14,16,16">
+                <StackPanel Spacing="10">
+                    <TextBlock Classes="h2" Text="ASTAP"/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap"
+                               Text="ASTAP (Han Kleijn) needs one of its star catalogs (D05, D20, D50, D80, H17, H18, …) installed beside it, downloaded separately from the same page. It can also search the whole sky when the header's RA/DEC is wrong."/>
+                    <TextBlock Text="ASTAP executable" FontWeight="SemiBold"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Grid.Column="0" Text="{Binding AstapExe}" Watermark="{Binding AstapWatermark}" Margin="0,0,8,0"
+                                 ToolTip.Tip="{Binding AstapExe}"/>
+                        <Button Grid.Column="1" Classes="toolbar" Content="Browse" Command="{Binding BrowseAstapCommand}" ToolTip.Tip="Choose astap.exe (on macOS, ASTAP's program)."/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Classes="toolbar" Content="Auto-detect" Command="{Binding AutoDetectAstapCommand}"
+                                ToolTip.Tip="Look for ASTAP in its usual install folders."/>
+                        <Button Classes="toolbar" Content="Download ASTAP" Command="{Binding DownloadAstapCommand}"
+                                ToolTip.Tip="Opens the ASTAP home page (hnsky.org) in your browser."/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding AstapStatus}" Foreground="{Binding AstapStatus, Converter={StaticResource StatusBrush}}" TextWrapping="Wrap"
+                               IsVisible="{Binding AstapStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Text="{Binding AstapCatalogStatus}" Foreground="{Binding AstapCatalogStatus, Converter={StaticResource StatusBrush}}" TextWrapping="Wrap"
+                               IsVisible="{Binding AstapCatalogStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- ── StarFix ─────────────────────────────────────────────────── -->
+            <Border BorderBrush="{StaticResource BrushSep}" BorderThickness="1" CornerRadius="4" Padding="16,14,16,16">
+                <StackPanel Spacing="10">
+                    <TextBlock Classes="h2" Text="StarFix"/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap"
+                               Text="StarFix (ArtTrail/StarFix) is a separate plate-solving app with its own offline Gaia DR3 catalog, which you download once from inside StarFix (Tools → Download Gaia Catalog). FITS Calibrator uses StarFix's built-in solver directly; StarFix does not need to be open. StarFix only searches around the header's RA/DEC: it has no whole-sky search."/>
+                    <TextBlock Text="{Binding StarFixLabel}" FontWeight="SemiBold"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Grid.Column="0" Text="{Binding StarFixDir}" Watermark="{Binding StarFixWatermark}" Margin="0,0,8,0"
+                                 ToolTip.Tip="{Binding StarFixDir}"/>
+                        <Button Grid.Column="1" Classes="toolbar" Content="Browse" Command="{Binding BrowseStarFixCommand}" ToolTip.Tip="Choose the StarFix install folder (on macOS, StarFix.app)."/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Classes="toolbar" Content="Auto-detect" Command="{Binding AutoDetectStarFixCommand}"
+                                ToolTip.Tip="Look for an installed StarFix."/>
+                        <Button Classes="toolbar" Content="Download StarFix" Command="{Binding DownloadStarFixCommand}"
+                                ToolTip.Tip="Opens StarFix's latest release on GitHub in your browser."/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding StarFixStatus}" Foreground="{Binding StarFixStatus, Converter={StaticResource StatusBrush}}" TextWrapping="Wrap"
+                               IsVisible="{Binding StarFixStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Text="{Binding StarFixCatalogStatus}" Foreground="{Binding StarFixCatalogStatus, Converter={StaticResource StatusBrush}}" TextWrapping="Wrap"
+                               IsVisible="{Binding StarFixCatalogStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right" Margin="0,4,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="100"/>
+                <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" MinWidth="100"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

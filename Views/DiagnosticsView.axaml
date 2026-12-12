@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             x:DataType="vm:DiagnosticsViewModel"
+             x:Class="FitsCalibrator.Views.DiagnosticsView">
+
+    <DockPanel Margin="12,10,12,10">
+
+        <!-- Button bar -->
+        <StackPanel DockPanel.Dock="Bottom"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8"
+                    Margin="0,8,0,0">
+            <ToggleButton Classes="toolbar"
+                          Content="⏸ Pause"
+                          IsChecked="{Binding IsLogFrozen}"
+                          ToolTip.Tip="Pause auto-scroll so you can read the log"/>
+            <Button Content="Load Previous Log"
+                    Command="{Binding LoadPreviousLogCommand}"
+                    MinWidth="120"
+                    ToolTip.Tip="Open a log file from a previous session"/>
+            <Button Content="Save Log"
+                    Classes="primary"
+                    Command="{Binding SaveLogCommand}" ToolTip.Tip="Save a copy of this session's log, for example to email with a feedback report."
+                    MinWidth="80"/>
+            <Button Content="Close"
+                    Command="{Binding CloseCommand}"
+                    MinWidth="80"/>
+        </StackPanel>
+
+        <TextBlock DockPanel.Dock="Bottom"
+                   Text="{Binding Status}"
+                   Classes="hint"
+                   IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   Margin="2,6,0,0"/>
+
+        <!-- Log title -->
+        <TextBlock DockPanel.Dock="Top"
+                   Text="{Binding LogTitle}"
+                   Classes="hint"
+                   Margin="2,0,0,6"/>
+
+        <!-- Log list -->
+        <Border Background="{StaticResource BrushBg}"
+                CornerRadius="4"
+                Padding="8"
+                BorderThickness="1"
+                BorderBrush="{StaticResource BrushSep}">
+            <ListBox x:Name="LogListBox"
+                     ItemsSource="{Binding LogLines}"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}"
+                                   FontFamily="Consolas,Courier New,monospace"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                        <Setter Property="Padding" Value="2,0"/>
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    </Style>
+                </ListBox.Styles>
+            </ListBox>
+        </Border>
+
+    </DockPanel>
+
+</UserControl>

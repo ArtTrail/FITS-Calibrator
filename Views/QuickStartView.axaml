@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="FitsCalibrator.Views.QuickStartView">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+
+        <StackPanel Spacing="0" Margin="36,24,36,28">
+
+            <TextBlock Classes="title" Text="Quick Start" HorizontalAlignment="Left" Margin="0,0,0,6"/>
+            <TextBlock TextWrapping="Wrap" Classes="hint"
+                       Text="Work through the tabs left to right. FITS Calibrator calibrates your light frames (bias → dark → flat) and plate-solves them with ASTAP or StarFix — either every frame already in a folder, or each new frame as your capture program saves it."
+                       Margin="0,0,0,20"/>
+
+            <TextBlock Classes="h2" Text="Step 1 — Folders and masters  (Data tab)" Margin="0,0,0,6"/>
+            <TextBlock TextWrapping="Wrap" Margin="16,0,0,0"
+                       Text="Browse to the Input Directory (where the light frames are, or will arrive). The Output Directory follows it; calibrated frames go into a Calibrated folder inside it, named &lt;frame&gt;_CAL.fits."/>
+            <TextBlock TextWrapping="Wrap" Margin="16,4,0,12" Classes="hint"
+                       Text="Switch Calibration on, choose Master files (or Raw frame folders), and tick and fill in Darks, Flats, Dark flats and, if you use one, Bias. With Master files you can point Darks at a dark library folder, and each light gets the master dark that matches it. Before anything is calibrated, the masters' headers are checked against the lights'. Coming from version 2.x? File → Import 2.x Settings brings your old folders and masters across."/>
+
+            <TextBlock Classes="h2" Text="Step 2 — Plate solvers  (Tools → Settings → Plate Solvers, then the Plate Solve tab)" Margin="0,0,0,6"/>
+            <TextBlock TextWrapping="Wrap" Margin="16,0,0,0"
+                       Text="In Tools → Settings → Plate Solvers, click Auto-detect for ASTAP and/or StarFix (or Browse to them) and Save. On the Plate Solve tab, switch Plate Solve on, choose the Primary solver and, if you have both, the other as Fallback. The status lines must show ✓: each solver, and its star catalog."/>
+            <TextBlock TextWrapping="Wrap" Margin="16,4,0,12" Classes="hint"
+                       Text="Leave the blind-search retry on: it rescues frames whose header RA/DEC is wrong."/>
+
+            <TextBlock Classes="h2" Text="Step 3 — Run  (Run tab)" Margin="0,0,0,6"/>
+            <TextBlock TextWrapping="Wrap" Margin="16,0,0,0"
+                       Text="For frames you already have, click Start under Process Existing Files. For a night in progress, click Start Monitoring: it does the frames already there, then each new one as it lands. Schedule Start and Schedule Stop (HH:MM) run it unattended. Several targets in one night? Choose Night plan at the top of the Run tab and add a row for each target's folder."/>
+            <TextBlock TextWrapping="Wrap" Margin="16,4,0,12" Classes="hint"
+                       Text="Watch the Calibrated and Platesolved counters, and the Errors &amp; Warnings panel. If a master you ticked is missing, nothing is processed and the panel names the file."/>
+
+            <TextBlock Classes="h2" Text="Optional — Build a master  (Master Frames tab)" Margin="0,0,0,6"/>
+            <TextBlock TextWrapping="Wrap" Margin="16,0,0,12"
+                       Text="Point Source Frames at a folder of raw darks, flats or bias frames of one kind, pick the type and click Build Master. The master is saved with a name built from its header (date, filter, temperature, exposure, gain, binning)."/>
+
+            <TextBlock Classes="h2" Text="Optional — Check a master  (QC tab)" Margin="0,0,0,6"/>
+            <TextBlock TextWrapping="Wrap" Margin="16,0,0,12"
+                       Text="Browse to any master (from FITS Calibrator or other software) to see its header, levels, a preview and a verdict: ✓ fit to use, or ⚠ what to look at. You can also compare it with a second master, such as an old and a new flat."/>
+
+            <Rectangle Height="1" Fill="{StaticResource BrushSep}" Margin="0,4,0,12"/>
+            <TextBlock TextWrapping="Wrap" Classes="hint"
+                       Text="Help → User Guide has the details, including exactly how each calibration step is computed. Its Calibration Walkthrough (Section 2) takes you step by step through making a full set of masters (bias, dark-flats, corrected flats and a scaled dark) and using them. Once the masters are built, the Set Up Scaled Darks button on the Data tab checks them and sets the Data tab for you. Help → Save User Guide as PDF saves a copy to read or print."/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,114 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="FitsCalibrator.Views.AboutView">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <Border Padding="36,28,36,28">
+        <StackPanel Spacing="0">
+
+            <Image Source="avares://FITSCalibrator/Assets/FITSCalibrator_logo.png" Width="120" Height="120"
+                   HorizontalAlignment="Center" Margin="0,0,0,12"/>
+
+            <!-- App name + version -->
+            <TextBlock Classes="title"
+                       Text="FITS Calibrator"
+                       HorizontalAlignment="Center"/>
+            <TextBlock x:Name="VersionText"
+                       Classes="hint"
+                       HorizontalAlignment="Center"
+                       Margin="0,4,0,0"/>
+
+            <!-- Copyright + tagline -->
+            <TextBlock Classes="hint"
+                       Text="© Art Trail 2026"
+                       HorizontalAlignment="Center"
+                       Margin="0,4,0,0"/>
+            <TextBlock Classes="hint"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       Text="Calibrates light frames with darks, flats and bias, and plate-solves them with ASTAP or StarFix — as they arrive, or a folder at a time"
+                       HorizontalAlignment="Center"
+                       Margin="0,2,0,0"/>
+
+            <Rectangle Height="1"
+                       Fill="{StaticResource BrushSep}"
+                       Margin="0,18,0,18"/>
+
+            <!-- Author -->
+            <TextBlock Text="Author"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center"/>
+            <TextBlock Text="Art Trail"
+                       HorizontalAlignment="Center"
+                       Margin="0,4,0,2"/>
+            <TextBlock Text="art.trail@icloud.com"
+                       Classes="hint"
+                       HorizontalAlignment="Center"
+                       Margin="0,0,0,2"/>
+            <TextBlock Text="github.com/ArtTrail/FITS-Calibrator"
+                       Classes="hint"
+                       HorizontalAlignment="Center"/>
+
+            <TextBlock TextWrapping="Wrap"
+                       Classes="hint"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       FontStyle="Italic"
+                       Margin="0,10,0,0"
+                       Text="Developed entirely with Claude Code (Anthropic)."/>
+
+            <Rectangle Height="1"
+                       Fill="{StaticResource BrushSep}"
+                       Margin="0,18,0,18"/>
+
+            <!-- Acknowledgements -->
+            <TextBlock Text="Acknowledgements"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center"
+                       Margin="0,0,0,12"/>
+
+            <TextBlock TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"
+                       Text="ASTAP — Astrometric STAcking Program (Han Kleijn)"/>
+            <TextBlock TextWrapping="Wrap" Classes="hint" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,2,0,10"
+                       Text="Plate solving and its star catalogs, run as a separate program&#x0a;hnsky.org/astap.htm"/>
+
+            <TextBlock TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"
+                       Text="StarFix and the Gaia DR3 catalog (ESA)"/>
+            <TextBlock TextWrapping="Wrap" Classes="hint" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,2,0,10"
+                       Text="Offline plate solving against Gaia DR3, run as a separate program&#x0a;github.com/ArtTrail/StarFix"/>
+
+            <TextBlock TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"
+                       Text="ccdproc and Astropy"/>
+            <TextBlock TextWrapping="Wrap" Classes="hint" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,2,0,10"
+                       Text="The calibration methods of FITS Calibrator 2.x, which 3.0 reproduces exactly&#x0a;ccdproc.readthedocs.io · astropy.org"/>
+
+            <TextBlock TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"
+                       Text="AAVSO Guide to CCD/CMOS Photometry"/>
+            <TextBlock TextWrapping="Wrap" Classes="hint" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,2,0,10"
+                       Text="Calibration frame practice (chapter 4)&#x0a;aavso.org"/>
+
+            <TextBlock TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"
+                       Text="Avalonia UI · CommunityToolkit.Mvvm"/>
+            <TextBlock TextWrapping="Wrap" Classes="hint" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,2,0,10"
+                       Text="Cross-platform user interface&#x0a;avaloniaui.net"/>
+
+            <Rectangle Height="1"
+                       Fill="{StaticResource BrushSep}"
+                       Margin="0,8,0,18"/>
+
+            <!-- License -->
+            <TextBlock Text="License"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center"
+                       Margin="0,0,0,8"/>
+            <TextBlock TextWrapping="Wrap"
+                       Classes="hint"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       Text="Released under the MIT License.&#x0a;See the LICENSE file included with FITS Calibrator for the full text."/>
+
+        </StackPanel>
+    </Border>
+    </ScrollViewer>
+
+</UserControl>

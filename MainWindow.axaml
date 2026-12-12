@@ -1,0 +1,172 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:FitsCalibrator.ViewModels"
+        xmlns:tabs="using:FitsCalibrator.Views.Tabs"
+        mc:Ignorable="d" d:DesignWidth="1180" d:DesignHeight="940"
+        x:Class="FitsCalibrator.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Icon="avares://FITSCalibrator/Assets/FITSCalibrator.ico"
+        Title="{Binding Title}"
+        Width="1180" Height="940"
+        MinWidth="900" MinHeight="640">
+
+    <DockPanel>
+
+        <!-- ── Menu bar ─────────────────────────────────────────────────── -->
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="_File">
+                <MenuItem Header="Import 2.x Settings"
+                          Click="OnImportV2SettingsClick"/>
+                <Separator/>
+                <MenuItem Header="Exit"
+                          Click="OnExitClick"/>
+            </MenuItem>
+            <MenuItem Header="_Tools">
+                <MenuItem Header="Settings">
+                    <MenuItem Header="Plate Solvers"
+                              Click="OnPlateSolverSettingsClick"/>
+                    <MenuItem Header="General"
+                              Click="OnSettingsClick"/>
+                </MenuItem>
+                <MenuItem Header="Test Dark Scaling"
+                          Click="OnDarkScalingTestClick"/>
+                <Separator/>
+                <MenuItem Header="Diagnostics"
+                          Click="OnDiagnosticsClick"/>
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="Quick Start"
+                          Click="OnQuickStartClick"/>
+                <MenuItem Header="User Guide"
+                          Click="OnUserGuideClick"/>
+                <MenuItem Header="Save User Guide as PDF"
+                          Click="OnUserGuidePdfClick"/>
+                <MenuItem Header="Revision History"
+                          Click="OnRevisionHistoryClick"/>
+                <Separator/>
+                <MenuItem Header="Check for Updates"
+                          Command="{Binding CheckForUpdatesCommand}"/>
+                <MenuItem Header="Previous Versions"
+                          Click="OnPreviousVersionsClick"/>
+                <Separator/>
+                <MenuItem Header="Submit Feedback"
+                          Click="OnBugReportClick"/>
+                <Separator/>
+                <MenuItem Header="About FITS Calibrator"
+                          Click="OnAboutClick"/>
+            </MenuItem>
+        </Menu>
+
+        <!-- ── Header banner: logo + title, bigger than just the window/taskbar icon ── -->
+        <Border DockPanel.Dock="Top" Padding="11,7,11,7">
+            <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                <Image Source="avares://FITSCalibrator/Assets/FITSCalibrator_logo.png" Width="56" Height="56"/>
+                <StackPanel VerticalAlignment="Center" Spacing="0">
+                    <TextBlock Classes="title" Text="FITS Calibrator"/>
+                    <TextBlock Classes="hint" Text="Dark, Flat and Bias Calibration and Plate Solving"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- ── Update banner: available ─────────────────────────────────── -->
+        <Border DockPanel.Dock="Top"
+                IsVisible="{Binding IsUpdateAvailable}"
+                Background="#1a4a1a"
+                Padding="8,6">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="{Binding UpdateVersionText}"
+                           Foreground="#90ee90"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"/>
+                <Button Content="Update Now"
+                        Command="{Binding SelfUpdateNowCommand}"
+                        IsVisible="{Binding CanSelfUpdate}"
+                        Classes="primary"
+                        ToolTip.Tip="Downloads and installs the update automatically — FITS Calibrator will close and reopen on its own. (Only shown for installer-based installs.)"/>
+                <Button Content="Download"
+                        Command="{Binding DownloadUpdateCommand}"
+                        Classes="toolbar"
+                        ToolTip.Tip="Downloads the zip/dmg to a folder you choose — you extract and replace the app files yourself."/>
+                <Button Content="Skip"
+                        Command="{Binding SkipUpdateCommand}"
+                        Classes="toolbar"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ── Update banner: downloading ───────────────────────────────── -->
+        <Border DockPanel.Dock="Top"
+                IsVisible="{Binding IsUpdateDownloading}"
+                Background="#1a3a4a"
+                Padding="8,6">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="{Binding UpdateStatusText}"
+                           Foreground="#87ceeb"
+                           VerticalAlignment="Center"
+                           MinWidth="300"/>
+                <ProgressBar Value="{Binding UpdateProgress}"
+                             Maximum="100"
+                             Width="200"
+                             Height="8"
+                             VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ── Update banner: done ──────────────────────────────────────── -->
+        <Border DockPanel.Dock="Top"
+                IsVisible="{Binding IsUpdateDone}"
+                Background="#1a4a1a"
+                Padding="8,6">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="{Binding UpdateStatusText}"
+                           Foreground="#90ee90"
+                           VerticalAlignment="Center"
+                           TextWrapping="NoWrap"/>
+                <Button Content="OK"
+                        Command="{Binding DismissUpdateDoneCommand}"
+                        Classes="toolbar"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ── Separator ────────────────────────────────────────────────── -->
+        <Rectangle DockPanel.Dock="Top"
+                   Height="1"
+                   Fill="{StaticResource BrushSep}"
+                   Margin="7,4,7,0"/>
+
+        <!-- ── Bottom attribution bar ───────────────────────────────────── -->
+        <Border DockPanel.Dock="Bottom" Padding="0,2,7,4">
+            <TextBlock x:Name="AttributionText"
+                       Classes="hint"
+                       HorizontalAlignment="Right"/>
+        </Border>
+
+        <!-- ── Tab control ──────────────────────────────────────────────── -->
+        <!-- Tab index: Data=0, Plate Solve=1, Run=2, Master Frames=3, QC=4 -->
+        <TabControl x:Name="MainTabs" SelectedIndex="{Binding SelectedTabIndex}">
+
+            <TabItem Header="   Data   ">
+                <tabs:DataView DataContext="{Binding Processing}"/>
+            </TabItem>
+
+            <TabItem Header="   Plate Solve   ">
+                <tabs:PlateSolveView DataContext="{Binding Processing}"/>
+            </TabItem>
+
+            <TabItem Header="   Run   ">
+                <tabs:RunView DataContext="{Binding Processing}"/>
+            </TabItem>
+
+            <TabItem Header="   Master Frames   ">
+                <tabs:MasterFramesView DataContext="{Binding Masters}"/>
+            </TabItem>
+
+            <TabItem Header="   QC   " ToolTip.Tip="Quality Check: choose any master and see whether it is fit to use.">
+                <tabs:QcView DataContext="{Binding Qc}"/>
+            </TabItem>
+
+        </TabControl>
+
+    </DockPanel>
+</Window>

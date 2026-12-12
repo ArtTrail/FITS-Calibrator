@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:FitsCalibrator.Views.Controls"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             xmlns:conv="using:FitsCalibrator.Converters"
+             x:DataType="vm:ProcessingViewModel"
+             x:Class="FitsCalibrator.Views.Tabs.PlateSolveView">
+
+    <UserControl.Resources>
+        <conv:StatusBrushConverter x:Key="StatusBrush"/>
+    </UserControl.Resources>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="11" Spacing="8" MaxWidth="900" HorizontalAlignment="Left">
+
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="h2" Text="Plate Solve" VerticalAlignment="Center"/>
+                <ToggleSwitch IsChecked="{Binding PlateSolveEnabled}" OnContent="On" OffContent="Off" IsEnabled="{Binding SettingsEditable}"
+                              ToolTip.Tip="Plate-solve each frame and write the WCS solution into it."/>
+                <ctrl:HelpButton HelpTitle="Plate solving" HelpText="Primary solver: tried first on every frame (ASTAP or StarFix).&#10;Fallback solver: tried on a frame only when the primary fails on it. Choose None for no second solver.&#10;&#10;Search radius: how far (degrees) from the RA/DEC in the frame's header the solvers look. Smaller is faster when the pointing is good. Default 0.5°.&#10;&#10;ASTAP blind search: if every other attempt fails, ASTAP searches the whole sky. This rescues frames whose header RA/DEC is wrong (after a bad mount sync, for example), at a cost of 1–2 minutes for each frame that needs it.&#10;&#10;The solution (WCS) is written into the file being solved, and RA/DEC are set to the solved field centre. Check the PLTSOLVD keyword or the Platesolved counter to see which frames solved.&#10;&#10;Where ASTAP and StarFix are installed is set in Tools → Settings → Plate Solvers, which also has their download buttons."/>
+            </StackPanel>
+            <TextBlock Classes="hint" TextWrapping="Wrap"
+                       Text="The solver writes the WCS solution straight into the file being solved: the _CAL.fits file when Calibration is on, otherwise the original frame. No copy is made. On a successful solve the header's RA and DEC are also set to the solved field centre."/>
+
+            <StackPanel Spacing="6" IsEnabled="{Binding PlateSolveEnabled}">
+                <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto" IsEnabled="{Binding SettingsEditable}">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Primary solver:" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                    <ComboBox Grid.Row="0" Grid.Column="1" Width="160" Margin="0,0,0,8"
+                              ItemsSource="{Binding PrimaryChoices}" SelectedItem="{Binding PrimarySolver}"
+                              ToolTip.Tip="The solver tried first on every frame."/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Fallback solver:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox Grid.Row="1" Grid.Column="1" Width="160"
+                              ItemsSource="{Binding FallbackChoices}" SelectedItem="{Binding FallbackSolver}"
+                              ToolTip.Tip="Tried on a frame only when the primary solver fails on it. None: no second solver."/>
+                </Grid>
+
+                <StackPanel Spacing="4" IsVisible="{Binding UsesAstap}">
+                    <TextBlock Text="{Binding AstapStatus}" Foreground="{Binding AstapStatus, Converter={StaticResource StatusBrush}}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding CatalogStatus}" Foreground="{Binding CatalogStatus, Converter={StaticResource StatusBrush}}" TextWrapping="Wrap"
+                               IsVisible="{Binding CatalogStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding UsesStarFix}">
+                    <TextBlock Text="{Binding StarFixStatus}" Foreground="{Binding StarFixStatus, Converter={StaticResource StatusBrush}}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding StarFixCatalogStatus}" Foreground="{Binding StarFixCatalogStatus, Converter={StaticResource StatusBrush}}" TextWrapping="Wrap"
+                               IsVisible="{Binding StarFixCatalogStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="Where ASTAP and StarFix are installed is set in Tools → Settings → Plate Solvers."/>
+
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0" IsEnabled="{Binding SettingsEditable}">
+                    <TextBlock Text="Search radius (°):" VerticalAlignment="Center"/>
+                    <TextBox Text="{Binding SearchRadiusText}" Width="90"
+                             ToolTip.Tip="How far from the header's RA/DEC the solvers look. A smaller radius solves faster when the pointing is good."/>
+                </StackPanel>
+
+                <CheckBox IsChecked="{Binding BlindRetry}" IsEnabled="{Binding SettingsEditable}" IsVisible="{Binding UsesAstap}"
+                          Content="Finally, retry with an ASTAP blind search (whole sky) if every other attempt fails"
+                          ToolTip.Tip="ASTAP searches the whole sky (radius 180°, automatic field of view)."/>
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="Order of attempts on each frame: the primary solver, then the fallback solver (if chosen), then the ASTAP blind search (if ticked) — stopping at the first that succeeds. Both solvers' normal searches only look within the search radius of the RA/DEC in the frame's header. If that position is wrong (a mount sync or pointing error), only the blind search can recover the frame, at a cost of roughly 1–2 extra minutes for each frame that reaches it. Frames that solve normally are not affected."/>
+            </StackPanel>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

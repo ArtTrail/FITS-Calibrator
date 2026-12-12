@@ -1,0 +1,149 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:FitsCalibrator.Views.Controls"
+             xmlns:conv="using:FitsCalibrator.Converters"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             xmlns:cal="using:FitsCalibrator.Core.Calibration"
+             x:DataType="vm:QcViewModel"
+             x:Class="FitsCalibrator.Views.Tabs.QcView">
+
+    <UserControl.Resources>
+        <conv:StatusBrushConverter x:Key="StatusBrush"/>
+    </UserControl.Resources>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="11" Spacing="8" HorizontalAlignment="Left">
+
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="h2" Text="Quality Check" VerticalAlignment="Center"/>
+                <ctrl:HelpButton HelpTitle="Quality Check (QC)" HelpText="Choose any master (bias, dark, dark-flat or flat), made by FITS Calibrator or by other software, and see whether it is fit to use. The file is only read, never changed.&#10;&#10;What it shows&#10;• Verdict: ✓ when nothing looks wrong, or ⚠ lines that explain what to look at.&#10;• Header: type, exposure, filter, gain, offset, binning, temperature, date, how it was combined (COMBINE, NCOMBINE) and what was subtracted (DFLATSUB and others).&#10;• Statistics: median, mean, clipped σ (the noise), min and max, NaN pixels, and for bias, darks and dark-flats the hot and cold pixels (more than 5σ from the median). Many hot pixels are normal in a long dark.&#10;• Regions: the level of 200-pixel boxes at the centre, corners and edges. For a flat, the corner-to-centre ratio is its vignetting.&#10;• Preview and histogram: the preview is stretched so detail shows (dust rings and vignetting in a flat, amp glow in a dark). The dotted line on the histogram marks the median. Gaps in the histogram mean the camera writes its data in coarse steps.&#10;&#10;Check as&#10;The type is read from the header (IMAGETYP) or the file name. If that is wrong, choose the type.&#10;&#10;Compare with&#10;Choose a second master of the same size: the difference (first − second) is shown as statistics, region levels and an image (grey = no difference, light = the first is higher, dark = lower). Two flats are compared after each is divided by its own mean, in %: useful for an old flat against a new one (dust that moved shows as rings). A dark against the bias shows the dark current.&#10;&#10;Warnings&#10;The same checks as the summary after each master is built (Master Frames): NaN pixels, a median master stuck on coarse steps (use Mean), a flat that is too faint or saturated, strong vignetting, too few frames, and a bias or dark-flat level far from the other masters of the same setup in its folder. A flat with no dark-flat record and a 'bias' that is not a bias frame are flagged too."/>
+            </StackPanel>
+            <TextBlock Classes="hint" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left"
+                       Text="Choose a master (from FITS Calibrator or any other software) to see whether it is fit to use. The file is only read, never changed."/>
+
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" MaxWidth="900" HorizontalAlignment="Left" IsEnabled="{Binding IsIdle}">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Master:" VerticalAlignment="Center" Margin="0,0,7,6"/>
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding FilePath}" MinWidth="520" Margin="0,0,8,6" ToolTip.Tip="{Binding FilePath}"
+                         Watermark="a master FITS file (bias, dark, dark-flat or flat)"/>
+                <Button Grid.Row="0" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseCommand}" Margin="0,0,8,6"
+                        ToolTip.Tip="Choose a master FITS file. It is checked straight away."/>
+                <Button Grid.Row="0" Grid.Column="3" Classes="toolbar" Content="Check" Command="{Binding CheckCommand}" Margin="0,0,0,6"
+                        ToolTip.Tip="Read the file again and check it (after rebuilding it, or after typing a path)."/>
+
+                <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,7,0">
+                    <TextBlock Text="Check as:" VerticalAlignment="Center"/>
+                    <ctrl:HelpButton HelpTitle="Check as" HelpText="Which kind of master this is: Bias, Dark, Dark-flat or Flat. The kind decides which checks apply (for example, vignetting only for flats, hot pixels only for bias and darks).&#10;&#10;Automatic reads it from the header (IMAGETYP) or, failing that, the file name. Choose a kind yourself if that is wrong. If your choice disagrees with the header, the Verdict says so."/>
+                </StackPanel>
+                <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Kinds}" SelectedIndex="{Binding KindIndex}" MinWidth="260"
+                          ToolTip.Tip="The type is read from the header (IMAGETYP) or the file name. Choose another type if that is wrong: it changes which checks apply."/>
+            </Grid>
+
+            <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" TextWrapping="Wrap" MaxWidth="1100" HorizontalAlignment="Left"
+                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+            <Grid ColumnDefinitions="Auto,24,Auto" IsVisible="{Binding HasResult}">
+                <!-- Left: verdict, statistics, header -->
+                <StackPanel Grid.Column="0" Spacing="6" MaxWidth="600">
+                    <Rectangle Height="1" Fill="{StaticResource BrushSep}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="h2" Text="Verdict" VerticalAlignment="Center"/>
+                        <ctrl:HelpButton HelpTitle="Verdict" HelpText="✓ No problems found means every check passed and the master looks fit to use.&#10;&#10;Each ⚠ line is one thing to look at. It does not always mean the master is unusable: for example, a long dark normally has many hot pixels, and a few frames is a weakness, not an error.&#10;&#10;The checks: NaN (empty) pixels; a median master stuck on coarse steps (rebuild it with Mean); a flat that is too faint or saturated; corners under 50% of the centre; only 2 to 4 frames; a bias or dark-flat level far from the other masters of the same setup in the same folder; a flat with no dark-flat record (DFLATSUB); a 'bias' that is not a bias frame; and a type you chose that disagrees with the header.&#10;&#10;The exact limits for each check are in the User Guide, Section 8, under 'How the verdict is decided'."/>
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Verdicts}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" Foreground="{Binding Converter={StaticResource StatusBrush}}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+                        <TextBlock Classes="h2" Text="Statistics" VerticalAlignment="Center"/>
+                        <ctrl:HelpButton HelpTitle="Statistics" HelpText="The same quality summary the log shows after a master is built on the Master Frames tab.&#10;&#10;• Median and mean: the typical level, in ADU. For a bias this is the camera's offset; for a dark, offset plus dark current; for a flat, how bright the flats were.&#10;• Clipped σ: the noise, after ignoring outliers. Lower is better; more frames lower it.&#10;• Min and max: the extremes. A max at the camera's top value in a flat means saturated pixels.&#10;• Hot and cold pixels (bias, darks, dark-flats): more than 5σ from the median. A long dark normally has many hot pixels; calibration removes them.&#10;• Regions: the level of 200-pixel boxes at the centre, corners and edges. A much higher edge in a dark is amplifier glow.&#10;• Vignetting (flats): the corners as a % of the centre. Below 50% is flagged."/>
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding StatLines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+                        <TextBlock Classes="h2" Text="Header" VerticalAlignment="Center"/>
+                        <ctrl:HelpButton HelpTitle="Header" HelpText="What the file's FITS header says about it: type, size, exposure, filter, gain, offset, binning, set temperature and date.&#10;&#10;A master only calibrates lights taken with the same gain, offset, binning and temperature (and, for flats, the same filter), so check these against your lights.&#10;&#10;Combined: how it was made (COMBINE) and from how many frames (NCOMBINE). 'Mean of 1 frame' means an existing master that was re-processed, such as a flat corrected with a dark-flat.&#10;&#10;Subtracted / used: what was taken out of it, for example DFLATSUB (the dark-flat subtracted from a flat). A flat with no DFLATSUB was probably not dark-calibrated."/>
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding HeaderRows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="cal:QualityCheck+HeaderRow">
+                                <Grid ColumnDefinitions="150,*" Margin="0,0,0,2">
+                                    <TextBlock Grid.Column="0" Text="{Binding Label}" Classes="hint" FontSize="12" VerticalAlignment="Top"/>
+                                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- Right: preview and histogram -->
+                <StackPanel Grid.Column="2" Spacing="6">
+                    <Rectangle Height="1" Fill="{StaticResource BrushSep}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="h2" Text="Preview" VerticalAlignment="Center"/>
+                        <ctrl:HelpButton HelpTitle="Preview" HelpText="The master shrunk to fit and stretched hard, so that small differences show up. It looks much more dramatic than the real master.&#10;&#10;What to look for:&#10;• Flat: a bright centre fading to darker corners (vignetting) is normal. Dark rings or doughnuts are dust on the filter or sensor window, which the flat is there to correct.&#10;• Dark: a glow at one edge or corner is amplifier glow; a sprinkling of white dots is hot pixels. Both are normal and calibration removes them.&#10;• Bias: should look like even noise, perhaps with faint bands or columns.&#10;• Anything else (a star, a gradient in a bias, a satellite trail) means a wrong frame got into the master."/>
+                    </StackPanel>
+                    <Border BorderBrush="{StaticResource BrushSep}" BorderThickness="1" HorizontalAlignment="Left">
+                        <Image Source="{Binding Preview}" MaxWidth="480" MaxHeight="400" Stretch="Uniform"/>
+                    </Border>
+                    <TextBlock Text="{Binding PreviewNote}" Classes="hint" FontSize="12"/>
+
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+                        <TextBlock Classes="h2" Text="Histogram" VerticalAlignment="Center"/>
+                        <ctrl:HelpButton HelpTitle="Histogram" HelpText="How many pixels have each value, from 0.1% to 99.9% of them (the extremes are left out so the main shape shows). The dotted line is the median.&#10;&#10;• Bias and dark-flats: one narrow peak.&#10;• Darks: a peak with a long tail to the right (the hot pixels).&#10;• Flats: a broader peak; vignetting widens it to the left.&#10;&#10;Regular gaps between the bars mean the camera writes its data in coarse steps. A median master then keeps those steps; build it with Mean instead (see 'Why Mean is the default' in the User Guide)."/>
+                    </StackPanel>
+                    <Border BorderBrush="{StaticResource BrushSep}" BorderThickness="1" HorizontalAlignment="Left">
+                        <Image Source="{Binding Histogram}" Width="480" Height="120" Stretch="Fill"/>
+                    </Border>
+                    <Grid ColumnDefinitions="*,*" Width="480" HorizontalAlignment="Left">
+                        <TextBlock Grid.Column="0" Text="{Binding HistoLow}" Classes="hint" FontSize="12"/>
+                        <TextBlock Grid.Column="1" Text="{Binding HistoHigh}" Classes="hint" FontSize="12" HorizontalAlignment="Right"/>
+                    </Grid>
+                    <TextBlock Classes="hint" FontSize="12" TextWrapping="Wrap" MaxWidth="480"
+                               Text="0.1% to 99.9% of the pixels; the dotted line is the median. Gaps between bars mean the camera writes its data in coarse steps."/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Compare -->
+            <StackPanel Spacing="5" IsVisible="{Binding HasResult}">
+                <Rectangle Height="1" Fill="{StaticResource BrushSep}" Margin="0,6,0,0"/>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="h2" Text="Compare with another master (optional)" VerticalAlignment="Center"/>
+                    <ctrl:HelpButton HelpTitle="Compare with another master" HelpText="The checks above look at one master on its own. A comparison asks: is this master the same as that one, and if not, where and by how much? It shows this master minus the second one.&#10;&#10;Why compare?&#10;• Can I keep my old flat? Compare it with a new one of the same filter. Within 1% everywhere: the old one is still good. Rings: dust has moved. A smooth slope: uneven light, or the camera was rotated or moved.&#10;• Did a change help? Compare a master before and after, such as a flat before and after the dark-flat correction.&#10;• Do I need darks? Compare a dark with the bias. The difference is the dark current; a high edge is amplifier glow.&#10;• Has my camera changed? Compare a new bias or dark with an old one of the same settings. A shifted level means the old masters no longer match your lights.&#10;• Do two programs agree? Compare FITS Calibrator's master with one from other software made from the same frames.&#10;&#10;How it compares&#10;Both must be the same size. Two flats are each divided by their own mean and compared in %, so a brighter or dimmer set of flats does not count as a difference. Anything else is compared in ADU.&#10;&#10;Difference image: grey = no difference, light = this master is higher, dark = lower."/>
+                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" MaxWidth="900" HorizontalAlignment="Left" IsEnabled="{Binding IsIdle}">
+                    <TextBlock Grid.Column="0" Text="Second master:" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                    <TextBox Grid.Column="1" Text="{Binding ComparePath}" MinWidth="460" Margin="0,0,8,0" IsReadOnly="True" ToolTip.Tip="{Binding ComparePath}"
+                             Watermark="e.g. the old flat for the same filter, or the bias to compare a dark with"/>
+                    <Button Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseCompareCommand}" Margin="0,0,8,0"
+                            ToolTip.Tip="Choose a second master of the same size. The difference (first − second) is shown below."/>
+                    <Button Grid.Column="3" Classes="toolbar" Content="Clear" Command="{Binding ClearCompareCommand}"
+                            ToolTip.Tip="Remove the comparison."/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding CompareLines}" MaxWidth="1100" HorizontalAlignment="Left">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <SelectableTextBlock Text="{Binding}" Foreground="{Binding Converter={StaticResource StatusBrush}}" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Spacing="4" IsVisible="{Binding Difference, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Border BorderBrush="{StaticResource BrushSep}" BorderThickness="1" HorizontalAlignment="Left">
+                        <Image Source="{Binding Difference}" MaxWidth="480" MaxHeight="400" Stretch="Uniform"/>
+                    </Border>
+                    <TextBlock Classes="hint" FontSize="12" Text="Difference image: grey = no difference, light = the first master is higher, dark = lower."/>
+                </StackPanel>
+            </StackPanel>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

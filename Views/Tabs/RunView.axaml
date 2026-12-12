@@ -1,0 +1,187 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:FitsCalibrator.Views.Controls"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             x:DataType="vm:ProcessingViewModel"
+             x:Class="FitsCalibrator.Views.Tabs.RunView">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="11">
+
+        <!-- ── Folders: the Data tab's, or the Night plan ───────────────── -->
+        <StackPanel Grid.Row="0" Spacing="5" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding SettingsEditable}">
+                <TextBlock Classes="h2" Text="Folders" VerticalAlignment="Center"/>
+                <ctrl:HelpButton HelpTitle="Folders: one, or a Night plan" HelpText="Data tab folders&#10;Monitor, Process Existing Files and Check Masters use the Input and Output Directory on the Data tab. One folder of lights, one Calibrated folder.&#10;&#10;Night plan&#10;Several folders in one run, for a night with several targets. Each row is a folder of lights (Input) and where its Calibrated folder goes (Output). Name is only for the log: each line from that folder starts with [Name]. Left blank, the target's name is taken from the folder (W:\NINA Acquisitions\NGC 7790\2026-12-11\LIGHT gives NGC 7790).&#10;&#10;The masters, Dark scaling, the flat library, 'a folder for each filter' and plate solving come from the Data and Plate Solve tabs and are used for every row. The masters are loaded once. With scaled darks and a flat library, each target's exposures and filters are matched frame by frame.&#10;&#10;Start Monitoring watches every ticked row at once and processes each frame as it lands, one frame at a time. A folder that doesn't exist yet is waited for (checked every 15 s), so you can start before NINA creates it. Schedule Start and Stop apply to the whole plan.&#10;&#10;Each folder's lights are checked against the masters when its first frames arrive. If they don't match, that folder alone stops (shown in red in its row and in Errors &amp; Warnings); the other rows carry on.&#10;&#10;Process Existing Files goes through the ticked rows one after another; a folder that doesn't exist is skipped. Check Masters checks every row's lights.&#10;&#10;The rows are saved, so the next night you only change what's different. Untick a row to leave it out without deleting it."/>
+                <RadioButton GroupName="RunFolders" Content="Data tab folders" IsChecked="{Binding UseSingleFolder}"
+                             ToolTip.Tip="Use the Input and Output Directory on the Data tab."/>
+                <RadioButton GroupName="RunFolders" Content="Night plan (several folders)" IsChecked="{Binding UseNightPlan}"
+                             ToolTip.Tip="Watch or process every ticked row below: one folder of lights per target, each with its own output folder."/>
+                <Button Classes="toolbar" Content="Add Row" Command="{Binding AddPlanRowCommand}" IsVisible="{Binding UseNightPlan}" Margin="8,0,0,0"
+                        ToolTip.Tip="Add a target: a folder of lights and where its Calibrated folder goes."/>
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsVisible="{Binding UseNightPlan}">
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="One row per target: Name (for the log), the folder of lights, and where its Calibrated folder goes. Masters and plate solving come from the Data and Plate Solve tabs."/>
+                <StackPanel Spacing="4" Grid.IsSharedSizeScope="True">
+                <Grid IsVisible="{Binding !!PlanRows.Count}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="PlanUse"/>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="PlanBrowseIn"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="PlanBrowseOut"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="PlanButtons"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Use" FontSize="12" FontWeight="SemiBold" Margin="0,0,6,0"
+                               ToolTip.Tip="Ticked rows are part of the run."/>
+                    <TextBlock Grid.Column="1" Text="Name" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="Input folder (lights)" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="4" Text="Output folder" FontSize="12" FontWeight="SemiBold"/>
+                </Grid>
+                <ScrollViewer MaxHeight="250" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsScrollChainingEnabled="False">
+                    <ItemsControl ItemsSource="{Binding PlanRows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NightPlanRowViewModel">
+                                <Grid RowDefinitions="Auto,Auto" Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="PlanUse"/>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="PlanBrowseIn"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="PlanBrowseOut"/>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="PlanButtons"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox Grid.Column="0" IsChecked="{Binding Enabled}" IsEnabled="{Binding Editable}" Margin="0,0,6,0"
+                                              ToolTip.Tip="Ticked: this folder is part of the run. Unticked: left out, but kept for another night."/>
+                                    <TextBox Grid.Column="1" Text="{Binding Name}" Watermark="{Binding GuessedName}" IsEnabled="{Binding Editable}" Margin="0,0,6,0"
+                                             ToolTip.Tip="The name shown in the log as [Name]. Left blank, it's taken from the input folder (shown greyed)."/>
+                                    <TextBox Grid.Column="2" Text="{Binding InputDir}" Watermark="input: the folder of lights" IsEnabled="{Binding Editable}" Margin="0,0,4,0"
+                                             ToolTip.Tip="{Binding InputDir}"/>
+                                    <Button Grid.Column="3" Classes="toolbar" Content="Browse" Command="{Binding BrowseInputCommand}" IsEnabled="{Binding Editable}" Margin="0,0,8,0"
+                                            ToolTip.Tip="Choose this target's folder of lights (subfolders are included). It doesn't have to exist yet: Monitor waits for it."/>
+                                    <TextBox Grid.Column="4" Text="{Binding OutputDir}" Watermark="output: where Calibrated goes" IsEnabled="{Binding Editable}" Margin="0,0,4,0"
+                                             ToolTip.Tip="{Binding OutputDir}"/>
+                                    <Button Grid.Column="5" Classes="toolbar" Content="Browse" Command="{Binding BrowseOutputCommand}" IsEnabled="{Binding Editable}" Margin="0,0,8,0"
+                                            ToolTip.Tip="Choose where this target's Calibrated folder is created. It follows the input folder until you choose a different one."/>
+                                    <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" IsEnabled="{Binding Editable}">
+                                        <Button Classes="toolbar" Content="▲" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move this row up (Process Existing Files goes through the rows from the top)."/>
+                                        <Button Classes="toolbar" Content="▼" Command="{Binding MoveDownCommand}" ToolTip.Tip="Move this row down."/>
+                                        <Button Classes="toolbar" Content="Remove" Command="{Binding RemoveCommand}" ToolTip.Tip="Delete this row from the plan. To leave it out just for tonight, untick it instead."/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="6" Text="{Binding Status}" Foreground="{Binding StatusBrush}"
+                                               FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                </StackPanel>
+                <TextBlock Classes="hint" Text="No rows yet: click Add Row for each target of the night."
+                           IsVisible="{Binding !PlanRows.Count}"/>
+            </StackPanel>
+            <Rectangle Height="1" Fill="{StaticResource BrushSep}" Margin="0,6,0,0"/>
+        </StackPanel>
+
+        <!-- ── Monitor + Process Existing Files ──────────────────────────── -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,24,*">
+
+            <StackPanel Grid.Column="0" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="h2" Text="Monitor" VerticalAlignment="Center"/>
+                    <ctrl:HelpButton HelpTitle="Monitor" HelpText="Start Monitoring&#10;Loads or builds the masters, processes every frame already in the Input Directory (or in every ticked Night plan folder), then keeps watching and processes each new frame as it arrives. A new file is processed once its size has stopped changing (three checks, 3 s apart), so a frame still being written isn't read early.&#10;&#10;Stop: stops watching. A frame already being processed finishes first.&#10;&#10;Schedule Start (HH:MM, 24-hour): Start Monitoring then waits until that time. If the time has passed today, you're asked whether to start now or tomorrow.&#10;Schedule Stop (HH:MM): monitoring stops at that time. You can change it while monitoring.&#10;&#10;Settings can't be changed while monitoring: stop first."/>
+                </StackPanel>
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="Processes everything already in the input folder (or every ticked Night plan folder), then watches and processes each new frame as it lands."/>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Classes="primary" Content="Start Monitoring" Command="{Binding StartMonitorCommand}" ToolTip.Tip="Process the frames already in the Input Directory, then watch it for new ones." IsEnabled="{Binding CanStartMonitor}"/>
+                    <Button Classes="toolbar" Content="Stop" Command="{Binding StopMonitorCommand}" ToolTip.Tip="Stop watching. A frame already being processed finishes first." IsEnabled="{Binding CanStopMonitor}"/>
+                </StackPanel>
+                <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto">
+                    <CheckBox Grid.Row="0" Grid.Column="0" Content="Schedule Start" IsChecked="{Binding ScheduleStartEnabled}" ToolTip.Tip="Start Monitoring waits until the time on the right." MinWidth="170"
+                              IsEnabled="{Binding CanStartMonitor}" Margin="0,0,7,6"/>
+                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ScheduleStartTime}" Width="90" Margin="0,0,0,6"
+                             IsEnabled="{Binding ScheduleStartEnabled}" Watermark="HH:MM"
+                             ToolTip.Tip="24-hour clock. Start Monitoring then waits until this time."/>
+                    <CheckBox Grid.Row="1" Grid.Column="0" Content="Schedule Stop" IsChecked="{Binding ScheduleStopEnabled}" ToolTip.Tip="Monitoring stops at the time on the right." MinWidth="170" Margin="0,0,7,0"/>
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ScheduleStopTime}" Width="90"
+                             IsEnabled="{Binding ScheduleStopEnabled}" Watermark="HH:MM"
+                             ToolTip.Tip="24-hour clock. Monitoring stops at this time. It can be changed while monitoring."/>
+                </Grid>
+                <TextBlock Classes="hint" Text="{Binding StopStatus}" IsVisible="{Binding StopStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="h2" Text="Process Existing Files" VerticalAlignment="Center"/>
+                    <ctrl:HelpButton HelpTitle="Process Existing Files" HelpText="Start: one pass over every frame already in the Input Directory (subfolders included, the Calibrated folder excluded), then it stops. No watching.&#10;&#10;Cancel: stops after the frame in progress.&#10;&#10;Before it starts, the masters' headers are checked against the lights'. If anything differs, a window lists it: Cancel (the default) stops with nothing processed; Proceed anyway calibrates with the masters as they are.&#10;&#10;Check Masters: the same header check on its own, against every light in the Input Directory. Nothing is calibrated or written; the result is in the log and the status line. Use it before a long run, or after changing masters.&#10;&#10;Status line and counters: Calibrated and Platesolved count successes out of the frames found, with failures beside each. Errors &amp; Warnings shows only problems; the Activity Log shows everything."/>
+                </StackPanel>
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="One pass over every FITS file already in the input folder (or each ticked Night plan folder in turn, subfolders included), then stops. No folder watching."/>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Classes="primary" Content="Start" Command="{Binding StartBatchCommand}" ToolTip.Tip="Process every frame already in the Input Directory once, then stop." IsEnabled="{Binding CanStartBatch}"/>
+                    <Button Classes="toolbar" Content="Cancel" Command="{Binding CancelBatchCommand}" ToolTip.Tip="Stop after the frame in progress." IsEnabled="{Binding CanCancelBatch}"/>
+                    <Button Classes="toolbar" Content="Check Masters" Command="{Binding CheckMastersCommand}" IsEnabled="{Binding CanStartBatch}"
+                            ToolTip.Tip="Check the masters' headers against every light in the Input Directory (exposure, filter, gain, offset, binning, temperature, size). Nothing is calibrated or written."/>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- ── Status ────────────────────────────────────────────────────── -->
+        <Border Grid.Row="2" Background="{StaticResource BrushBg2}" CornerRadius="4" Padding="10,7" Margin="0,11,0,8">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Classes="hint" Text="{Binding ElapsedText, StringFormat='Elapsed {0}'}"
+                               IsVisible="{Binding ElapsedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="2" Margin="17,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding CalCounter, StringFormat='Calibrated:  {0}'}"/>
+                    <TextBlock Text="{Binding PsCounter, StringFormat='Platesolved:  {0}'}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="2" Margin="17,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding CalFailed, StringFormat='Failed:  {0}'}"/>
+                    <TextBlock Text="{Binding PsFailed, StringFormat='Failed:  {0}'}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ── Errors & Warnings / Activity Log ──────────────────────────── -->
+        <Grid Grid.Row="3" RowDefinitions="Auto,130,Auto,*">
+            <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                <Button DockPanel.Dock="Right" Classes="toolbar" Content="Clear" Command="{Binding ClearErrorsCommand}"
+                        ToolTip.Tip="Empties this panel only. The session log keeps every line."/>
+                <TextBlock Classes="h2" Text="Errors &amp; Warnings" VerticalAlignment="Center"/>
+            </DockPanel>
+            <Border Grid.Row="1" Background="{StaticResource BrushBg2}" CornerRadius="4">
+                <ListBox x:Name="ErrorList" ItemsSource="{Binding ErrorLines}" Background="Transparent">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LogLine">
+                            <SelectableTextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontFamily="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12.5" TextWrapping="Wrap"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <DockPanel Grid.Row="2" Margin="0,8,0,4">
+                <Button DockPanel.Dock="Right" Classes="toolbar" Content="Clear" Command="{Binding ClearActivityCommand}"
+                        ToolTip.Tip="Empties this panel only. Tools → Diagnostics shows the whole session log."/>
+                <Button DockPanel.Dock="Right" Classes="toolbar" Content="Pop Out" Click="OnPopOutLogClick" Margin="0,0,8,0"
+                        ToolTip.Tip="Open the Activity Log in its own window, which you can resize or move to another screen. It shows the same lines live; closing it doesn't affect the run."/>
+                <TextBlock Classes="h2" Text="Activity Log" VerticalAlignment="Center"/>
+            </DockPanel>
+            <Border Grid.Row="3" Background="{StaticResource BrushBg2}" CornerRadius="4">
+                <ListBox x:Name="ActivityList" ItemsSource="{Binding ActivityLines}" Background="Transparent">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LogLine">
+                            <SelectableTextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontFamily="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12.5" TextWrapping="Wrap"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:FitsCalibrator.Views.Controls"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             xmlns:cal="using:FitsCalibrator.Core.Calibration"
+             x:DataType="vm:DarkScalingTestViewModel"
+             x:Class="FitsCalibrator.Views.DarkScalingTestView">
+    <DockPanel Margin="20,16">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+            <ctrl:HelpButton Margin="0,0,8,0" HelpTitle="Test Dark Scaling — how to read it" HelpText="What it does&#10;The longer master dark is scaled down to the shorter one's exposure, using the bias, and compared with the real shorter dark in seven 200 × 200 pixel regions (centre, four corners, left and right edges).&#10;&#10;Use a master bias and two master darks with the same gain, offset, binning and temperature, ideally all built with Combine: Mean.&#10;&#10;Reading the table (ADU)&#10;• Scaled error: scaled longer dark minus the real shorter dark. This is the one that matters.&#10;• Unscaled error: the longer dark used as it is, minus the shorter dark. Shows how much scaling helps.&#10;• Dark signal: the shorter dark minus the bias.&#10;&#10;Verdict&#10;• Scaled error well under 1 ADU everywhere: scaling works for your camera.&#10;• A small offset (under about 1 ADU) only in the corners is harmless: sky subtraction in photometry removes it.&#10;• Larger errors: use darks that match each exposure (a dark library) instead.&#10;&#10;The full results are also written to the session log (Tools → Diagnostics)."/>
+            <Button Classes="primary" Content="Run Test" Command="{Binding RunCommand}" ToolTip.Tip="Scale the longer dark to the shorter one's exposure and compare them." IsEnabled="{Binding !IsRunning}" MinWidth="110"/>
+            <Button Content="Close" Command="{Binding CloseCommand}" MinWidth="80"/>
+        </StackPanel>
+        <ScrollViewer>
+            <StackPanel Spacing="12" Margin="0,0,16,0">
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="Checks whether your camera's darks scale well before you turn on dark scaling. Choose a master bias and two master darks taken with the same gain, offset, binning and temperature. The longer dark is scaled down to the shorter one's exposure and compared with the real shorter dark, in seven 200 × 200 pixel regions (sigma-clipped means)."/>
+                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" IsEnabled="{Binding !IsRunning}">
+                    <TextBlock Grid.Row="0" Text="Master bias:" VerticalAlignment="Center" Margin="0,0,10,6"/>
+                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding BiasPath}" Margin="0,0,8,6" Watermark="zero-second or shortest-exposure master bias" ToolTip.Tip="{Binding BiasPath}"/>
+                    <Button Grid.Row="0" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseBiasCommand}" ToolTip.Tip="Choose the master bias (zero-second or shortest exposure)." Margin="0,0,0,6"/>
+                    <TextBlock Grid.Row="1" Text="Longer master dark:" VerticalAlignment="Center" Margin="0,0,10,6"/>
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding LongDarkPath}" Margin="0,0,8,6" Watermark="the dark to scale down (e.g. 240 s)" ToolTip.Tip="{Binding LongDarkPath}"/>
+                    <Button Grid.Row="1" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseLongCommand}" ToolTip.Tip="Choose the longer master dark: the one to scale down." Margin="0,0,0,6"/>
+                    <TextBlock Grid.Row="2" Text="Shorter master dark:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ShortDarkPath}" Margin="0,0,8,0" Watermark="the real dark to compare with (e.g. 180 s)" ToolTip.Tip="{Binding ShortDarkPath}"/>
+                    <Button Grid.Row="2" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseShortCommand}" ToolTip.Tip="Choose the shorter master dark: the real one to compare with."/>
+                </Grid>
+
+                <TextBlock Text="{Binding Summary}" Foreground="{Binding SummaryBrush}" FontWeight="SemiBold" TextWrapping="Wrap"
+                           IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <TextBlock Text="{Binding ScaleText}" Classes="hint" TextWrapping="Wrap"
+                           IsVisible="{Binding ScaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <ItemsControl ItemsSource="{Binding Warnings}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" Foreground="{StaticResource BrushWarn}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Background="{StaticResource BrushBg2}" CornerRadius="4" Padding="14,10" IsVisible="{Binding HasRows}">
+                    <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="200,150,150,150">
+                            <TextBlock Grid.Column="0" Text="Region" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="1" Text="Scaled error" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                            <TextBlock Grid.Column="2" Text="Unscaled error" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                            <TextBlock Grid.Column="3" Text="Dark signal" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="cal:DarkScalingTest+Row">
+                                    <Grid ColumnDefinitions="200,150,150,150" Margin="0,2">
+                                        <TextBlock Grid.Column="0" Text="{Binding Region}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding ScaledError, StringFormat='{}{0:0.00} ADU'}" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding UnscaledError, StringFormat='{}{0:0.00} ADU'}" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding DarkSignal, StringFormat='{}{0:0.00} ADU'}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="Scaled error: scaled longer dark minus the real shorter dark. Unscaled error: the longer dark used as it is, minus the real shorter dark. Dark signal: the shorter dark minus the bias. Scaling works when the scaled error is well under 1 ADU everywhere, including the edges and corners (amplifier glow)."/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

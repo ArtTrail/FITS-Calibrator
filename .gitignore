@@ -1,3 +1,10 @@
+# .NET build output
+bin/
+obj/
+publish/
+*.user
+.vs/
+# Python (v2.x history)
 build/
 dist/
 __pycache__/

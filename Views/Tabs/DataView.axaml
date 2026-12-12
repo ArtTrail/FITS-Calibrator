@@ -1,0 +1,147 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:FitsCalibrator.Views.Controls"
+             xmlns:conv="using:FitsCalibrator.Converters"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             x:DataType="vm:ProcessingViewModel"
+             x:Class="FitsCalibrator.Views.Tabs.DataView">
+
+    <UserControl.Resources>
+        <conv:StatusBrushConverter x:Key="StatusBrush"/>
+    </UserControl.Resources>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="11" Spacing="8" MaxWidth="900" HorizontalAlignment="Left">
+
+            <!-- ── Directories ─────────────────────────────────────────────── -->
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="h2" Text="Directories" VerticalAlignment="Center"/>
+                <ctrl:HelpButton HelpTitle="Directories" HelpText="Input Directory&#10;The folder your light frames are in, or that your capture program (NINA, for example) saves new frames to. Subfolders are included, so a NINA folder with one subfolder per night or filter works as it is. Files ending .fits, .fit and .fts are processed.&#10;&#10;Output Directory&#10;Calibrated frames are saved in a folder called Calibrated inside it, as &lt;frame&gt;_CAL.fits. It follows the Input Directory until you choose a different folder. Input and Output can be the same folder: nothing inside Calibrated is ever processed again.&#10;&#10;A folder for each filter&#10;Tick 'Put calibrated lights in a folder for each filter' to sort them by the FILTER in each light's header: Calibrated\V\, Calibrated\R\, Calibrated\SR\ and so on. A light with no FILTER goes into Calibrated\No filter\. This works with one flat or a flat library.&#10;&#10;Plate solving&#10;With Calibration on, the _CAL.fits file is plate-solved. With Calibration off, the original frame is plate-solved in place."/>
+            </StackPanel>
+            <TextBlock Classes="hint" TextWrapping="Wrap"
+                       Text="Input Directory: the folder your capture program saves light frames to (subfolders are included). Output Directory: calibrated frames go into a Calibrated folder inside it (with a subfolder for each filter if you tick the box below), named &lt;frame&gt;_CAL.fits. It follows the Input Directory until you choose a different one."/>
+
+            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource BrushWarn}" IsVisible="{Binding UseNightPlan}"
+                       Text="The Run tab is set to Night plan: runs use its folders, not these two. Everything else on this tab (masters, a folder for each filter) is used for every Night plan folder."/>
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" IsEnabled="{Binding SettingsEditable}">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Input Directory:" VerticalAlignment="Center" Margin="0,0,7,6"/>
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding InputDir}" Margin="0,0,8,6" ToolTip.Tip="{Binding InputDir}"
+                         Watermark="the folder new light frames arrive in"/>
+                <Button Grid.Row="0" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseInputCommand}" ToolTip.Tip="Choose the folder your light frames are in, or that your capture program saves them to." Margin="0,0,0,6"/>
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Output Directory:" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding OutputDir}" Margin="0,0,8,0" ToolTip.Tip="{Binding OutputDir}"
+                         Watermark="where the Calibrated folder is created"/>
+                <Button Grid.Row="1" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseOutputCommand}" ToolTip.Tip="Choose where the Calibrated folder is created."/>
+            </Grid>
+            <CheckBox Content="Put calibrated lights in a folder for each filter" IsChecked="{Binding FilterSubfolders}" Margin="0,-4,0,0"
+                      IsEnabled="{Binding SettingsEditable}"
+                      ToolTip.Tip="Each calibrated light goes into Calibrated\&lt;filter&gt;\ (Calibrated\V\, Calibrated\R\ and so on), named after the FILTER in its header. A light with no FILTER goes into Calibrated\No filter\. Unticked: every light goes into Calibrated\ itself. Only used when Calibration is on."/>
+
+            <Rectangle Height="1" Fill="{StaticResource BrushSep}" Margin="0,8,0,0"/>
+
+            <!-- ── Calibration ─────────────────────────────────────────────── -->
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="h2" Text="Calibration" VerticalAlignment="Center"/>
+                <ToggleSwitch IsChecked="{Binding CalEnabled}" OnContent="On" OffContent="Off" IsEnabled="{Binding SettingsEditable}"
+                              ToolTip.Tip="Calibrate each light frame (bias → dark → flat) before plate solving."/>
+                <ctrl:HelpButton HelpTitle="Calibration — choosing the masters" HelpText="Calibrate with&#10;• Master files: each box holds a finished master FITS file, used as it is. This is the usual choice.&#10;• Raw frame folders: each box holds a folder of raw frames of one kind. They are combined into masters (5σ clipped mean, or median if you choose Combine: Median) each time a run starts, and not saved. To save a master, use the Master Frames tab.&#10;&#10;The frame types&#10;• Darks: subtracts the master dark. Without scaling it must match the lights' exposure.&#10;• Flats: divides by the master flat (normalised to its mean). Use the flat for the lights' filter. Run one filter at a time.&#10;• Dark flats: subtracts a dark-flat from the flat first. Leave it unticked for a flat built on the Master Frames tab with dark flats: that flat is already corrected (its header has DFLATSUB).&#10;• Bias: subtracts the master bias. Needed for dark scaling. Without scaling, a dark that still contains the bias already removes it, so don't tick both.&#10;&#10;Order: bias → dark → flat. An unticked type is skipped.&#10;&#10;Typical setup with scaled darks (the Set Up Scaled Darks button does it for you; see also Help → User Guide, Section 2)&#10;Master files; Darks = a long master dark; Scale the dark ticked; Bias = the master bias; Flats = the corrected flat for the lights' filter; Dark flats unticked.&#10;&#10;Checks before a run&#10;The masters' headers are compared with the lights' (exposure, gain, offset, binning, temperature, filter, size). Process Existing Files lists any difference and asks; Monitor stops and logs it. A missing or unreadable master stops the run before anything is processed."/>
+                <Button Classes="toolbar" Content="Set Up Scaled Darks" Command="{Binding SetUpScaledDarksCommand}" IsEnabled="{Binding SettingsEditable}"
+                        ToolTip.Tip="A step-by-step wizard: choose and check your master bias, long master dark and flats, then it sets the boxes below for scaled darks."/>
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsEnabled="{Binding CalEnabled}">
+                <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding SettingsEditable}">
+                    <TextBlock Text="Calibrate with:" VerticalAlignment="Center"/>
+                    <RadioButton GroupName="CalSource" Content="Raw frame folders" IsChecked="{Binding !UseMasterFiles}"
+                                 ToolTip.Tip="Point each frame type at a folder of raw calibration frames; the masters are built at start (5σ clipped median or mean)."/>
+                    <RadioButton GroupName="CalSource" Content="Master files" IsChecked="{Binding UseMasterFiles}"
+                                 ToolTip.Tip="Point each frame type at a finished master FITS file; it is used as-is."/>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !UseMasterFiles}" IsEnabled="{Binding SettingsEditable}">
+                    <TextBlock Text="Combine:" VerticalAlignment="Center"/>
+                    <RadioButton GroupName="RawCombine" Content="Mean" IsChecked="{Binding RawCombineMean}"
+                                 ToolTip.Tip="5σ clipped mean of the raw frames (the default). Lower noise, and keeps the true level for cameras whose data comes in coarse ADU steps, where a median snaps to one step."/>
+                    <RadioButton GroupName="RawCombine" Content="Median" IsChecked="{Binding RawCombineMedian}"
+                                 ToolTip.Tip="5σ clipped median of the raw frames (what 2.x always did)."/>
+                    <ctrl:HelpButton HelpTitle="Combine: Mean or Median" HelpText="How the raw frames in each folder are combined into a master at the start of a run. Both reject outliers (satellites, cosmic rays) beyond 5σ first.&#10;&#10;• Mean (the default): the average of what's left. Lower noise, and right for cameras whose data comes in coarse steps (for example a 12-bit camera written in 16-ADU steps): a median snaps to one of those steps, a mean doesn't.&#10;• Median: the middle value of what's left. What 2.x always did; choose it only to match masters made that way.&#10;&#10;This is the same choice as Combine on the Master Frames tab, so masters built here and there match when both use the same setting. The log says which was used, and the quality summary after each master warns if a median master looks stuck on coarse steps."/>
+                </StackPanel>
+
+                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" IsEnabled="{Binding SettingsEditable}">
+                    <CheckBox Grid.Row="0" Grid.Column="0" Content="Darks" IsChecked="{Binding DarksEnabled}" ToolTip.Tip="Subtract a master dark from each light. Without scaling, it must match the lights' exposure." MinWidth="130" Margin="0,0,7,6"/>
+                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding DarksPath}" Watermark="{Binding DarksWatermark}"
+                             IsEnabled="{Binding DarksEnabled}" Margin="0,0,8,6" ToolTip.Tip="{Binding DarksPath}"/>
+                    <Button Grid.Row="0" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseDarksCommand}" ToolTip.Tip="Choose the master dark (Master files), a dark library folder, or a folder of raw darks (Raw frame folders)."
+                            IsEnabled="{Binding DarksEnabled}" Margin="0,0,0,6"/>
+
+                    <CheckBox Grid.Row="2" Grid.Column="0" Content="Flats" IsChecked="{Binding FlatsEnabled}" ToolTip.Tip="Divide each light by the master flat (normalised to its mean). Use the flat for the lights' filter." MinWidth="130" Margin="0,0,7,6"/>
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding FlatsPath}" Watermark="{Binding FlatsWatermark}"
+                             IsEnabled="{Binding FlatsEnabled}" Margin="0,0,8,6" ToolTip.Tip="{Binding FlatsPath}"/>
+                    <Button Grid.Row="2" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseFlatsCommand}" ToolTip.Tip="Choose the master flat for the lights' filter, or a folder of raw flats."
+                            IsEnabled="{Binding FlatsEnabled}" Margin="0,0,0,6"/>
+
+                    <CheckBox Grid.Row="4" Grid.Column="0" Content="Dark flats" IsChecked="{Binding DarkFlatsEnabled}" IsEnabled="{Binding FlatsEnabled}"
+                              MinWidth="130" Margin="0,0,7,6"
+                              ToolTip.Tip="Darks taken with the same exposure, gain, offset, binning and temperature as the flats, subtracted from the flats (AAVSO method)."/>
+                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding DarkFlatsPath}" Watermark="{Binding DarkFlatsWatermark}"
+                             Margin="0,0,8,6" ToolTip.Tip="{Binding DarkFlatsPath}">
+                        <TextBox.IsEnabled>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="FlatsEnabled"/>
+                                <Binding Path="DarkFlatsEnabled"/>
+                            </MultiBinding>
+                        </TextBox.IsEnabled>
+                    </TextBox>
+                    <Button Grid.Row="4" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseDarkFlatsCommand}" ToolTip.Tip="Choose the master dark-flat, or a folder of raw dark-flats, with the flats' exposure." Margin="0,0,0,6">
+                        <Button.IsEnabled>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="FlatsEnabled"/>
+                                <Binding Path="DarkFlatsEnabled"/>
+                            </MultiBinding>
+                        </Button.IsEnabled>
+                    </Button>
+
+                    <CheckBox Grid.Row="6" Grid.Column="0" Content="Bias" IsChecked="{Binding BiasEnabled}" ToolTip.Tip="Subtract a master bias. Needed for dark scaling. Without scaling, don't tick it with a dark that still contains the bias." MinWidth="130" Margin="0,0,7,0"/>
+                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding BiasPath}" Watermark="{Binding PathWatermark}"
+                             IsEnabled="{Binding BiasEnabled}" Margin="0,0,8,0" ToolTip.Tip="{Binding BiasPath}"/>
+                    <Button Grid.Row="6" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseBiasCommand}" ToolTip.Tip="Choose the master bias, or a folder of raw bias frames."
+                            IsEnabled="{Binding BiasEnabled}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding DarksStatus}" Foreground="{Binding DarksStatus, Converter={StaticResource StatusBrush}}"
+                               FontSize="12" Margin="4,-3,0,6" TextWrapping="Wrap" IsVisible="{Binding DarksStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding FlatsStatus}" Foreground="{Binding FlatsStatus, Converter={StaticResource StatusBrush}}"
+                               FontSize="12" Margin="4,-3,0,6" TextWrapping="Wrap" IsVisible="{Binding FlatsStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding DarkFlatsStatus}" Foreground="{Binding DarkFlatsStatus, Converter={StaticResource StatusBrush}}"
+                               FontSize="12" Margin="4,-3,0,6" TextWrapping="Wrap" IsVisible="{Binding DarkFlatsStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding BiasStatus}" Foreground="{Binding BiasStatus, Converter={StaticResource StatusBrush}}"
+                               FontSize="12" Margin="4,-3,0,6" TextWrapping="Wrap" IsVisible="{Binding BiasStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </Grid>
+
+                <StackPanel Spacing="6" IsEnabled="{Binding SettingsEditable}">
+                    <CheckBox IsChecked="{Binding DarkLibrary}" IsVisible="{Binding UseMasterFiles}" IsEnabled="{Binding DarksEnabled}"
+                              Content="Darks: use a dark library folder (each light gets the master dark that matches it)"
+                              ToolTip.Tip="Point Darks at a folder of master darks. For each light, the master dark with the same exposure, gain, offset, binning and temperature is used."/>
+                    <CheckBox IsChecked="{Binding FlatLibrary}" IsVisible="{Binding UseMasterFiles}" IsEnabled="{Binding FlatsEnabled}"
+                              Content="Flats: use a flat library folder (each light gets the master flat for its filter)"
+                              ToolTip.Tip="Point Flats at a folder of master flats, one per filter. Each light gets the flat with its filter, gain, offset, binning and temperature, so a night with several filters is calibrated in one run."/>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                    <CheckBox IsChecked="{Binding ScaleDarks}" IsEnabled="{Binding DarksEnabled}"
+                              Content="Scale the dark to each light's exposure (scaled darks; needs a master bias)"
+                              ToolTip.Tip="AAVSO's scaled-dark technique: light − [bias + (dark − bias) × scale]. Darks are only scaled down (the dark must be at least as long as the light). Off: the dark is subtracted as it is."/>
+                    <ctrl:HelpButton HelpTitle="Dark and flat libraries, and dark scaling" HelpText="Flat library (Master files only)&#10;Point Flats at a folder of master flats, one per filter. Each light gets the flat for its filter (and the same gain, offset, binning and temperature), so a whole night with several filters is calibrated in one run. If two flats match, one with a dark-flat record (DFLATSUB) is used first, then the newest. The calibrated file records the flat used (FLATFILE). Flats already corrected with dark-flats: leave Dark flats unticked. Uncorrected flats: tick Dark flats and choose a folder of master dark-flats (one per flat exposure) or one master dark-flat.&#10;&#10;Dark library (Master files only)&#10;Point Darks at a folder of master darks. Each light gets the master dark with the same exposure, gain, offset, binning and temperature. The calibrated file records which dark was used (DARKFILE). A light with no matching dark is not calibrated, and the log says what was missing.&#10;&#10;Scale the dark (AAVSO scaled darks)&#10;One long master dark is scaled down to each light's exposure:&#10;   scaled dark = bias + (dark − bias) × (light exposure ÷ dark exposure)&#10;• It needs Bias ticked with a real master bias (zero-second or shortest exposure). A short dark is refused as a bias.&#10;• The dark must be at least as long as your longest light: darks are only scaled down, never up.&#10;• The bias is part of the scaled dark, so it isn't subtracted a second time.&#10;• The calibrated file records DARKFILE, DARKEXP, DARKSCAL and BIASFILE.&#10;&#10;New to scaled darks? Click Set Up Scaled Darks (beside the Calibration heading): it walks you through choosing the masters and sets these boxes. The full procedure, from taking the frames to calibrating, is in Help → User Guide, Section 2 (Calibration Walkthrough).&#10;&#10;Before relying on scaling, check your camera with Tools → Test Dark Scaling.&#10;&#10;With both ticked, each light gets the shortest library dark that is at least as long as it, scaled down."/>
+                    </StackPanel>
+                </StackPanel>
+
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="Each box remembers a folder (raw frames) and a file (master) separately, so switching between the two keeps both."/>
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="Order: bias subtract → dark subtract → flat correct (the flat is divided by its own mean). A frame type that is unticked is skipped. Without scaling, the dark is subtracted as it is, so use darks with the same exposure, gain, offset and temperature as the lights (or a dark library). With scaling, the master bias is part of the scaled dark, so it is not subtracted a second time."/>
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="Dark flats are subtracted from the flats before they are used: from each raw flat (Raw frame folders), or from the master flat (Master files). They must match the flats' exposure, gain, offset, binning and temperature, or nothing is processed. A master flat built on the Master Frames tab with dark flats is already done — leave Dark flats unticked for it."/>
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="Before any frame is calibrated, the masters' headers are checked against the lights' (exposure, gain, offset, binning, temperature, filter). Process Existing Files lists any mismatch and asks; Monitor stops and logs it. If any ticked master is missing or unreadable, nothing is processed."/>
+            </StackPanel>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

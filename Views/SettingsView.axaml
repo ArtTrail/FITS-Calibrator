@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             x:DataType="vm:SettingsViewModel"
+             x:Class="FitsCalibrator.Views.SettingsView">
+
+    <StackPanel Margin="28,22,28,20" Spacing="12">
+        <TextBlock Classes="h2" Text="Updates"/>
+        <CheckBox IsChecked="{Binding CheckForUpdatesAtStartup}"
+                  Content="Check for updates at startup (and once a day while open)"
+                  ToolTip.Tip="Help → Check for Updates always works, whatever this is set to."/>
+
+        <Rectangle Height="1" Fill="{StaticResource BrushSep}" Margin="0,6"/>
+
+        <TextBlock Classes="h2" Text="Where FITS Calibrator keeps its files"/>
+        <TextBlock Classes="hint" TextWrapping="Wrap"
+                   Text="Your folders, master choices, plate solver choices and locations, and schedule are saved in config.json, and each session's log in the logs folder (the last 5 sessions are kept)."/>
+        <SelectableTextBlock Text="{Binding ConfigFolder}" TextWrapping="Wrap"/>
+        <Button Classes="toolbar" Content="Open Folder" Command="{Binding OpenConfigFolderCommand}" ToolTip.Tip="Open the folder holding config.json and the session logs." HorizontalAlignment="Left"/>
+
+        <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="100"/>
+            <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" MinWidth="100"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

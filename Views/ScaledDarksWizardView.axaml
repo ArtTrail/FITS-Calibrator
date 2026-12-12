@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:FitsCalibrator.Views.Controls"
+             xmlns:conv="using:FitsCalibrator.Converters"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             x:DataType="vm:ScaledDarksWizardViewModel"
+             x:Class="FitsCalibrator.Views.ScaledDarksWizardView">
+
+    <UserControl.Resources>
+        <conv:StatusBrushConverter x:Key="StatusBrush"/>
+        <DataTemplate x:Key="StatusLine" x:DataType="x:String">
+            <SelectableTextBlock Text="{Binding}" Foreground="{Binding Converter={StaticResource StatusBrush}}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <DockPanel Margin="20,16">
+        <!-- Step indicator -->
+        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+            <TextBlock Classes="h2" Text="{Binding StepText}"/>
+            <Rectangle Height="1" Fill="{StaticResource BrushSep}" Margin="0,6,0,0"/>
+        </StackPanel>
+
+        <!-- Buttons -->
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+            <Button Content="Back" Command="{Binding BackCommand}" IsEnabled="{Binding CanBack}" MinWidth="80"/>
+            <Button Classes="primary" Content="{Binding NextText}" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" MinWidth="90"
+                    ToolTip.Tip="Next page. Finish sets the Data tab's calibration boxes."/>
+            <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="80" ToolTip.Tip="Close without changing anything."/>
+        </StackPanel>
+
+        <ScrollViewer>
+            <StackPanel Spacing="10" Margin="0,0,16,0">
+
+                <!-- Page 1: bias -->
+                <StackPanel Spacing="10" IsVisible="{Binding IsPage0}">
+                    <TextBlock TextWrapping="Wrap" Text="Scaled darks let one long master dark calibrate lights of every exposure. The dark current in the long dark is scaled down to each light's exposure, using a master bias (the AAVSO method)."/>
+                    <TextBlock TextWrapping="Wrap" Text="You need three masters: a master bias, a long master dark and, for each filter, a master flat corrected with its dark-flat. This wizard checks them and sets up the Data tab. It doesn't build masters: build them first on the Master Frames tab (User Guide, Section 2, Steps 4 to 7)."/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap" Text="Nothing on the Data tab changes until you click Finish."/>
+                    <TextBlock FontWeight="SemiBold" Text="Choose your master bias" Margin="0,8,0,0"/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap" Text="Built from about 100 frames at the camera's shortest exposure (the Bias frame type in NINA), with the same gain, offset, binning and temperature as your lights."/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Text="{Binding BiasPath}" Margin="0,0,8,0" Watermark="the master bias FITS file" ToolTip.Tip="{Binding BiasPath}"/>
+                        <Button Grid.Column="1" Classes="toolbar" Content="Browse" Command="{Binding BrowseBiasCommand}" ToolTip.Tip="Choose the master bias."/>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding BiasLines}" ItemTemplate="{StaticResource StatusLine}"/>
+                </StackPanel>
+
+                <!-- Page 2: dark -->
+                <StackPanel Spacing="10" IsVisible="{Binding IsPage1}">
+                    <TextBlock FontWeight="SemiBold" Text="Choose your long master dark"/>
+                    <TextBlock TextWrapping="Wrap" Text="One master dark, at least as long as your longest light (for example 360 s). Darks are only scaled down, never up, so a dark shorter than a light can't be used for it."/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap" Text="It is checked against the bias (same gain, offset, binning, temperature and size) and against the light frames in the Data tab's Input Directory."/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Text="{Binding DarkPath}" Margin="0,0,8,0" Watermark="the long master dark FITS file" ToolTip.Tip="{Binding DarkPath}"/>
+                        <Button Grid.Column="1" Classes="toolbar" Content="Browse" Command="{Binding BrowseDarkCommand}" ToolTip.Tip="Choose the long master dark."/>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding DarkLines}" ItemTemplate="{StaticResource StatusLine}"/>
+                </StackPanel>
+
+                <!-- Page 3: flats -->
+                <StackPanel Spacing="10" IsVisible="{Binding IsPage2}">
+                    <TextBlock FontWeight="SemiBold" Text="Choose your flats"/>
+                    <TextBlock TextWrapping="Wrap" Text="Use master flats that have already been corrected with their dark-flat (Master Frames tab; User Guide, Section 2, Step 6). That is why Dark flats will be left unticked on the Data tab."/>
+                    <StackPanel Spacing="6">
+                        <RadioButton GroupName="WizFlats" IsChecked="{Binding FlatOne}" Content="One master flat (lights of one filter per run)"/>
+                        <RadioButton GroupName="WizFlats" IsChecked="{Binding FlatLib}" Content="A flat library folder (each light gets the flat for its filter: a whole night in one run)"/>
+                        <RadioButton GroupName="WizFlats" IsChecked="{Binding FlatNone}" Content="No flats"/>
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding FlatPathVisible}">
+                        <TextBox Text="{Binding FlatPath}" Margin="0,0,8,0" Watermark="{Binding FlatWatermark}" ToolTip.Tip="{Binding FlatPath}"/>
+                        <Button Grid.Column="1" Classes="toolbar" Content="Browse" Command="{Binding BrowseFlatCommand}" ToolTip.Tip="Choose the master flat, or the folder of master flats."/>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding FlatLines}" ItemTemplate="{StaticResource StatusLine}"/>
+                </StackPanel>
+
+                <!-- Page 4: summary -->
+                <StackPanel Spacing="10" IsVisible="{Binding IsPage3}">
+                    <TextBlock TextWrapping="Wrap" Text="Finish sets the Data tab like this:"/>
+                    <Border Background="{StaticResource BrushBg2}" CornerRadius="4" Padding="14,10">
+                        <ItemsControl ItemsSource="{Binding SummaryLines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock FontWeight="SemiBold" Text="Still to look at" IsVisible="{Binding HasWarnings}" Margin="0,6,0,0"/>
+                    <ItemsControl ItemsSource="{Binding WarningLines}" ItemTemplate="{StaticResource StatusLine}" IsVisible="{Binding HasWarnings}"/>
+                    <TextBlock FontWeight="SemiBold" Text="Optional: test that your darks scale well" Margin="0,6,0,0"/>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Classes="toolbar" Content="Test Dark Scaling" Command="{Binding TestScalingCommand}"
+                                ToolTip.Tip="Opens Tools → Test Dark Scaling with this bias and dark filled in. Add a shorter master dark to compare with."/>
+                        <TextBlock Classes="hint" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="520"
+                                   Text="Once per camera: scales this dark down to a shorter real dark and compares them (User Guide, Section 2, Step 8)."/>
+                    </StackPanel>
+                    <TextBlock TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="After Finish, check the line under each box on the Data tab, then click Check Masters on the Run tab to compare the masters with your lights before calibrating."/>
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

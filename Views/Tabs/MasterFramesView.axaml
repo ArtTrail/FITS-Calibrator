@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:FitsCalibrator.Views.Controls"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             xmlns:conv="using:FitsCalibrator.Converters"
+             x:DataType="vm:MasterFramesViewModel"
+             x:Class="FitsCalibrator.Views.Tabs.MasterFramesView">
+
+    <UserControl.Resources>
+        <conv:StatusBrushConverter x:Key="StatusBrush"/>
+    </UserControl.Resources>
+
+    <Grid RowDefinitions="Auto,*" Margin="11">
+        <StackPanel Grid.Row="0" Spacing="8" MaxWidth="900" HorizontalAlignment="Left">
+
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="h2" Text="Build a Master Frame" VerticalAlignment="Center"/>
+                <ctrl:HelpButton HelpTitle="Building a master frame" HelpText="Builds a master from a folder of raw frames and saves it, to use as a master file on the Data tab.&#10;&#10;1. Source Frames: a folder of raw frames of one kind and one setup (that folder only). Or tick &quot;Build one master from each subfolder&quot; and choose a folder of subfolders (for example Flats\B, Flats\V, Flats\R): one master is built from each, one after another.&#10;2. Output Directory: where the master is saved. Use a different folder from the originals when you correct a master flat: the corrected flat gets the same file name.&#10;3. Frame type: Darks, Flats, Dark flats or Bias. It sets the file name.&#10;4. Sigma clip: outliers further than this many standard deviations from the median are rejected (default 3.0).&#10;5. Combine: Mean (the default) or Median; see its [?].&#10;6. Build Master.&#10;&#10;After each build the log shows a quality summary (levels, noise, hot pixels, NaN pixels, the region levels and, for flats, the corner-to-centre ratio) and warns about anything odd.&#10;&#10;Per subfolder with flats: the scaled-dark option suits flats of different exposures. A single dark-flat only matches flats of its own exposure; a subfolder it doesn't match is skipped and the log says why.&#10;&#10;The file name is built from the header: master_&lt;type&gt;_&lt;date&gt;_&lt;filter&gt;_&lt;temperature&gt;_&lt;exposure&gt;_&lt;gain&gt;_&lt;binning&gt;.fits&#10;&#10;Fixing a master flat you already have: put it alone in a folder, use that folder as Source Frames, choose Flats and Dark flats, and build."/>
+            </StackPanel>
+            <TextBlock Classes="hint" TextWrapping="Wrap"
+                       Text="Combines a folder of raw darks, flats, dark flats or bias frames into one master and saves it, for use as a master file on the Data tab or in other software. You do not need this to calibrate: with Raw frame folders chosen on the Data tab, the masters are built automatically at start."/>
+
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" IsEnabled="{Binding IsIdle}">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Source Frames:" VerticalAlignment="Center" Margin="0,0,7,6"/>
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SourceDir}" Margin="0,0,8,6" ToolTip.Tip="{Binding SourceDir}"
+                         Watermark="folder of raw calibration frames of one type"/>
+                <Button Grid.Row="0" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseSourceCommand}" ToolTip.Tip="Choose a folder of raw frames of one kind and one setup (that folder only, not its subfolders)." Margin="0,0,0,6"/>
+
+                <CheckBox Grid.Row="1" Grid.Column="1" IsChecked="{Binding PerSubfolder}" Margin="0,0,0,4"
+                          Content="Build one master from each subfolder"
+                          ToolTip.Tip="Source Frames holds subfolders (for example one per filter, or one per dark exposure), each of raw frames of one setup. One master is built from each subfolder and all are saved in the Output Directory. Loose files in Source Frames itself are ignored."/>
+
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding FrameCountText}" Foreground="{Binding FrameCountText, Converter={StaticResource StatusBrush}}"
+                           Margin="0,0,0,6" IsVisible="{Binding FrameCountText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Output Directory:" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding OutputDir}" Margin="0,0,8,0" ToolTip.Tip="{Binding OutputDir}"
+                         Watermark="where the master is saved"/>
+                <Button Grid.Row="3" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseOutputCommand}" ToolTip.Tip="Choose where the master is saved."/>
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" Spacing="10" IsEnabled="{Binding IsIdle}">
+                <TextBlock Text="Frame type:" VerticalAlignment="Center"/>
+                <RadioButton GroupName="MasterType" Content="Darks" IsChecked="{Binding IsDark}" ToolTip.Tip="Raw darks: same exposure, gain, offset, binning and temperature as the lights (or longer, for scaling)."/>
+                <RadioButton GroupName="MasterType" Content="Flats" IsChecked="{Binding IsFlat}" ToolTip.Tip="Raw flats of one filter. Choose below what is subtracted from each before combining."/>
+                <RadioButton GroupName="MasterType" Content="Dark flats" IsChecked="{Binding IsDarkFlat}" ToolTip.Tip="Raw darks taken at exactly the flats' exposure. One build per exposure."/>
+                <RadioButton GroupName="MasterType" Content="Bias" IsChecked="{Binding IsBias}" ToolTip.Tip="Raw bias frames: the shortest exposure the camera allows."/>
+                <TextBlock Text="Sigma clip:" VerticalAlignment="Center" Margin="17,0,0,0"/>
+                <TextBox Text="{Binding SigmaText}" Width="80"
+                         ToolTip.Tip="Outlier rejection threshold, in standard deviations (default 3.0). Lower rejects more; 2.5–3.5 is typical."/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="10" IsEnabled="{Binding IsIdle}">
+                <TextBlock Text="Combine:" VerticalAlignment="Center"/>
+                <RadioButton GroupName="Combine" Content="Mean" IsChecked="{Binding CombineMean}"
+                             ToolTip.Tip="The mean of the frames that survive sigma clipping (the default). Better for bias frames, dark-flats and darks from cameras that write in coarse steps (e.g. a 12-bit camera saved as 16-bit, in steps of 16 ADU), where the median snaps to one step."/>
+                <RadioButton GroupName="Combine" Content="Median" IsChecked="{Binding CombineMedian}"
+                             ToolTip.Tip="The median of the frames that survive sigma clipping (what version 2.x did)."/>
+                <ctrl:HelpButton HelpTitle="Mean or Median?" HelpText="Mean (the default): the average of the values that survive clipping.&#10;Median: the middle value of each pixel's stack after clipping (what version 2.x did).&#10;&#10;Use Mean. Clipping has already removed satellites and cosmic rays, so the median's resistance to outliers adds nothing. Many cameras save their data in coarse steps: a 12-bit camera saved as 16-bit (an ASI183 at gain 0, for example) uses steps of 16 ADU. With low-noise frames such as bias frames, dark-flats and darks, the median snaps to one of those steps and loses the real level between them. In one test of 100 bias frames the median master was 272 ADU everywhere, while the true level (the mean) was 274.2 ADU.&#10;&#10;For flats both work, because their noise is many steps wide.&#10;&#10;A mean master records COMBINE = 'mean' in its header."/>
+            </StackPanel>
+
+            <Border BorderBrush="{StaticResource BrushSep}" BorderThickness="1" CornerRadius="4" Padding="10,7"
+                    IsVisible="{Binding IsFlat}" IsEnabled="{Binding IsIdle}">
+                <StackPanel Spacing="5">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="Subtract from each flat before combining:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <ctrl:HelpButton HelpTitle="What to subtract from the flats" HelpText="The AAVSO method removes the dark signal and bias from the flats before they are used.&#10;&#10;• Dark flats (recommended): darks taken at exactly the flats' exposure, with the same gain, offset, binning and temperature. Choose a master dark-flat (Master File) or a folder of raw dark-flats (Raw Folder), which are combined first.&#10;• Master bias + master dark scaled down: a real master bias and a master dark at least as long as the flats. Use this if you have no dark-flats.&#10;• Nothing: the flats are combined as they are. Not recommended; a warning is logged.&#10;&#10;If the frames don't match the flats, nothing is built and the log says why.&#10;&#10;What was subtracted is recorded in the master flat's header (DFLATSUB). On the Data tab, leave Dark flats unticked for such a flat: it's already corrected."/>
+                    </StackPanel>
+                    <RadioButton GroupName="FlatSub" IsChecked="{Binding SubDarkFlat}" ToolTip.Tip="Recommended (AAVSO): subtract a dark-flat with the same exposure as the flats."
+                                 Content="Dark flats (darks with the same exposure, gain, offset, binning and temperature as the flats)"/>
+                    <Grid ColumnDefinitions="*,Auto,Auto" Margin="20,0,0,0" IsVisible="{Binding SubDarkFlat}">
+                        <TextBox Grid.Column="0" Text="{Binding DarkFlatSource}" Margin="0,0,8,0" ToolTip.Tip="{Binding DarkFlatSource}"
+                                 Watermark="a master dark-flat file, or a folder of raw dark-flats"/>
+                        <Button Grid.Column="1" Classes="toolbar" Content="Master File" Command="{Binding BrowseDarkFlatFileCommand}" ToolTip.Tip="Choose a master dark-flat file." Margin="0,0,8,0"/>
+                        <Button Grid.Column="2" Classes="toolbar" Content="Raw Folder" Command="{Binding BrowseDarkFlatFolderCommand}" ToolTip.Tip="Choose a folder of raw dark-flats; they are combined first."/>
+                    </Grid>
+                    <RadioButton GroupName="FlatSub" IsChecked="{Binding SubScaled}" ToolTip.Tip="Use a master bias and a longer master dark, scaled down to the flats' exposure."
+                                 Content="Master bias + master dark scaled down to the flat exposure (scaled darks)"/>
+                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="20,0,0,0" IsVisible="{Binding SubScaled}">
+                        <TextBlock Grid.Row="0" Text="Master bias:" VerticalAlignment="Center" Margin="0,0,7,6"/>
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ScaleBias}" Margin="0,0,8,6" ToolTip.Tip="{Binding ScaleBias}"
+                                 Watermark="zero-second or shortest-exposure master bias"/>
+                        <Button Grid.Row="0" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseScaleBiasCommand}" ToolTip.Tip="Choose the master bias." Margin="0,0,0,6"/>
+                        <TextBlock Grid.Row="1" Text="Master dark:" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ScaleDark}" Margin="0,0,8,0" ToolTip.Tip="{Binding ScaleDark}"
+                                 Watermark="a master dark at least as long as the flats"/>
+                        <Button Grid.Row="1" Grid.Column="2" Classes="toolbar" Content="Browse" Command="{Binding BrowseScaleDarkCommand}" ToolTip.Tip="Choose a master dark at least as long as the flats."/>
+                    </Grid>
+                    <RadioButton GroupName="FlatSub" IsChecked="{Binding SubNone}" ToolTip.Tip="Combine the flats as they are. Not the AAVSO method."
+                                 Content="Nothing (not the AAVSO method — a warning is logged)"/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap"
+                               Text="The frames subtracted must match the flats (exposure for dark flats; gain, offset, binning and temperature for all), or nothing is built. What was subtracted is recorded in the master's header (DFLATSUB), so the Data tab knows the flat is already done. To fix a master flat you already made, put it alone in a folder and use that folder as the source."/>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Classes="hint" TextWrapping="Wrap"
+                       Text="Each pixel is the median (or mean) of the frames after one pass of sigma clipping about the median (cosmic rays, hot pixels and satellite trails are rejected first). Use Mean for bias frames, dark-flats and darks from a camera that writes in coarse steps; the median snaps to one step. The master is saved as float32, named from the first frame's header: master_&lt;type&gt;_&lt;date&gt;_&lt;filter&gt;_&lt;temperature&gt;_&lt;exposure&gt;_&lt;gain&gt;_&lt;binning&gt;.fits."/>
+
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Classes="primary" Content="Build Master" Command="{Binding BuildCommand}" ToolTip.Tip="Combine the Source Frames into a master and save it in the Output Directory." IsEnabled="{Binding CanBuild}"/>
+                <Button Classes="toolbar" Content="Stop" Command="{Binding StopCommand}" ToolTip.Tip="Cancel the build." IsEnabled="{Binding IsBuilding}"/>
+                <Button Classes="toolbar" Content="Open Output Folder" Command="{Binding OpenOutputCommand}" ToolTip.Tip="Open the Output Directory."/>
+            </StackPanel>
+
+            <Border Background="{StaticResource BrushBg2}" CornerRadius="4" Padding="10,7">
+                <StackPanel Spacing="6">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Classes="hint" Text="{Binding ElapsedText, StringFormat='Elapsed {0}'}"
+                                   IsVisible="{Binding ElapsedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <ProgressBar Value="{Binding Progress}" Maximum="100" Height="6" IsVisible="{Binding IsBuilding}"/>
+                    <SelectableTextBlock Classes="hint" Text="{Binding LastOutput}" TextWrapping="Wrap"
+                                         IsVisible="{Binding LastOutput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Classes="h2" Text="Log" Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="{StaticResource BrushBg2}" CornerRadius="4" Margin="0,4,0,0" MaxWidth="1400" HorizontalAlignment="Stretch">
+            <ListBox x:Name="LogList" ItemsSource="{Binding Lines}" Background="Transparent">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LogLine">
+                        <SelectableTextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontFamily="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12.5" TextWrapping="Wrap"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+    </Grid>
+</UserControl>

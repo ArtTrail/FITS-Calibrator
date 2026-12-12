@@ -1,0 +1,220 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:FitsCalibrator"
+             xmlns:converters="using:FitsCalibrator.Converters"
+             x:Class="FitsCalibrator.App"
+             RequestedThemeVariant="Dark">
+
+    <Application.DataTemplates>
+        <local:ViewLocator/>
+    </Application.DataTemplates>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <converters:StatusBrushConverter x:Key="StatusBrushConverter"/>
+            <!-- ── Nord color palette (matches TransitLab) ──────────────────── -->
+            <SolidColorBrush x:Key="BrushBg"      Color="#2e3440"/>
+            <SolidColorBrush x:Key="BrushBg2"     Color="#3b4252"/>
+            <SolidColorBrush x:Key="BrushField"   Color="#434c5e"/>
+            <SolidColorBrush x:Key="BrushFg"      Color="#eceff4"/>
+            <SolidColorBrush x:Key="BrushAccent"  Color="#88c0d0"/>
+            <SolidColorBrush x:Key="BrushHint"    Color="#8892a0"/>
+            <SolidColorBrush x:Key="BrushBtn"     Color="#5e81ac"/>
+            <SolidColorBrush x:Key="BrushBtnHov"  Color="#81a1c1"/>
+            <SolidColorBrush x:Key="BrushSep"     Color="#4c566a"/>
+            <SolidColorBrush x:Key="BrushWarn"    Color="#ebcb8b"/>
+            <SolidColorBrush x:Key="BrushOk"      Color="#a3be8c"/>
+            <SolidColorBrush x:Key="BrushErr"     Color="#bf616a"/>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme/>
+        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+
+        <!-- ── Window background ──────────────────────────────────────────── -->
+        <Style Selector="Window">
+            <Setter Property="Background" Value="{StaticResource BrushBg}"/>
+            <Setter Property="FontFamily" Value="Segoe UI,Helvetica Neue,Arial"/>
+            <Setter Property="FontSize"   Value="14"/>
+        </Style>
+
+        <!-- Global Button content centering — Avalonia defaults to Stretch, which left-aligns
+             any button wider than its text. Ecosystem convention: center it everywhere. -->
+        <Style Selector="Button">
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment"   Value="Center"/>
+            <Setter Property="FontSize"   Value="13"/>
+            <Setter Property="MinHeight"  Value="26"/>
+        </Style>
+
+        <!-- ── TextBlock classes ──────────────────────────────────────────── -->
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource BrushFg}"/>
+            <Setter Property="FontFamily" Value="Segoe UI,Helvetica Neue,Arial"/>
+            <Setter Property="FontSize"   Value="14"/>
+        </Style>
+        <Style Selector="TextBlock.title">
+            <Setter Property="FontSize"   Value="19"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="FontSize"   Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="FontSize"   Value="12.5"/>
+            <Setter Property="FontStyle"  Value="Italic"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushHint}"/>
+        </Style>
+        <Style Selector="TextBlock.warn">
+            <Setter Property="FontSize"   Value="12.5"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushWarn}"/>
+        </Style>
+        <Style Selector="TextBlock.ok">
+            <Setter Property="FontSize"   Value="12.5"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushOk}"/>
+        </Style>
+        <Style Selector="TextBlock.err">
+            <Setter Property="FontSize"   Value="12.5"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushErr}"/>
+        </Style>
+        <!-- Compound selector: overrides only Foreground, keeping "hint"'s own FontSize/Italic —
+             for a status line that's normally hint-styled but needs to turn red on failure
+             without also jumping in size the way plain .err would. -->
+        <Style Selector="TextBlock.hint.err">
+            <Setter Property="Foreground" Value="{StaticResource BrushErr}"/>
+        </Style>
+
+        <!-- ── Input controls ─────────────────────────────────────────────── -->
+        <Style Selector="TextBox">
+            <Setter Property="FontFamily" Value="Segoe UI,Helvetica Neue,Arial"/>
+            <Setter Property="FontSize"   Value="13.5"/>
+            <Setter Property="MinHeight"    Value="26"/>
+            <Setter Property="Padding"      Value="6,3"/>
+            <Setter Property="CornerRadius" Value="2"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="FontFamily" Value="Segoe UI,Helvetica Neue,Arial"/>
+            <Setter Property="FontSize"   Value="13.5"/>
+            <Setter Property="MinHeight"    Value="26"/>
+            <Setter Property="Padding"      Value="6,3"/>
+            <Setter Property="CornerRadius" Value="2"/>
+        </Style>
+        <Style Selector="NumericUpDown">
+            <Setter Property="FontFamily" Value="Segoe UI,Helvetica Neue,Arial"/>
+            <Setter Property="FontSize"   Value="13.5"/>
+            <Setter Property="MinHeight"    Value="26"/>
+            <Setter Property="Padding"      Value="6,3"/>
+            <Setter Property="CornerRadius" Value="2"/>
+        </Style>
+        <Style Selector="CheckBox">
+            <Setter Property="FontFamily" Value="Segoe UI,Helvetica Neue,Arial"/>
+            <Setter Property="FontSize"   Value="14"/>
+            <Setter Property="MinHeight"  Value="24"/>
+        </Style>
+        <Style Selector="RadioButton">
+            <Setter Property="FontFamily" Value="Segoe UI,Helvetica Neue,Arial"/>
+            <Setter Property="FontSize"   Value="14"/>
+            <Setter Property="MinHeight"  Value="24"/>
+        </Style>
+
+        <!-- ── Toolbar buttons ────────────────────────────────────────────── -->
+        <Style Selector="Button.toolbar">
+            <Setter Property="Background"  Value="{StaticResource BrushField}"/>
+            <Setter Property="Foreground"  Value="{StaticResource BrushFg}"/>
+            <Setter Property="BorderBrush" Value="#5b657a"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontFamily"  Value="Segoe UI,Helvetica Neue,Arial"/>
+            <Setter Property="FontSize"    Value="13"/>
+            <Setter Property="FontWeight"  Value="Normal"/>
+            <Setter Property="Padding"     Value="10,3"/>
+            <Setter Property="CornerRadius" Value="2"/>
+        </Style>
+        <Style Selector="Button.toolbar:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource BrushSep}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BrushBtnHov}"/>
+        </Style>
+
+        <!-- ── Primary action button ──────────────────────────────────────── -->
+        <Style Selector="Button.primary">
+            <Setter Property="Background"  Value="{StaticResource BrushAccent}"/>
+            <Setter Property="Foreground"  Value="{StaticResource BrushBg}"/>
+            <Setter Property="FontFamily"  Value="Segoe UI,Helvetica Neue,Arial"/>
+            <Setter Property="FontSize"    Value="13"/>
+            <Setter Property="FontWeight"  Value="SemiBold"/>
+            <Setter Property="Padding"     Value="12,3"/>
+            <Setter Property="CornerRadius" Value="2"/>
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource BrushBtnHov}"/>
+        </Style>
+
+        <!-- ── Floating round action button ("back to top") ──────────────────── -->
+        <Style Selector="Button.fab">
+            <Setter Property="Background" Value="{StaticResource BrushBtn}"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushFg}"/>
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="CornerRadius" Value="19"/>
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="Button.fab:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource BrushBtnHov}"/>
+        </Style>
+
+        <!-- ── NumericUpDown spinner: decrease on left, increase on right ───── -->
+        <Style Selector="NumericUpDown /template/ ButtonSpinner /template/ RepeatButton#PART_IncreaseButton">
+            <Setter Property="Grid.Column" Value="1"/>
+        </Style>
+        <Style Selector="NumericUpDown /template/ ButtonSpinner /template/ RepeatButton#PART_DecreaseButton">
+            <Setter Property="Grid.Column" Value="0"/>
+        </Style>
+
+        <!-- ── Menu bar ───────────────────────────────────────────────────── -->
+        <Style Selector="MenuItem">
+            <Setter Property="FontFamily" Value="Segoe UI,Helvetica Neue,Arial"/>
+            <Setter Property="FontSize"   Value="13"/>
+        </Style>
+
+        <!-- ── TabControl / TabItem ───────────────────────────────────────── -->
+        <Style Selector="TabControl">
+            <Setter Property="Background" Value="{StaticResource BrushBg}"/>
+            <Setter Property="Padding"    Value="10,4,10,0"/>
+        </Style>
+        <Style Selector="TabItem">
+            <Setter Property="FontFamily" Value="Segoe UI,Helvetica Neue,Arial"/>
+            <Setter Property="FontSize"   Value="14"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushHint}"/>
+            <Setter Property="Padding"    Value="10,4"/>
+            <Setter Property="MinHeight"  Value="32"/>
+        </Style>
+        <Style Selector="TabItem:selected">
+            <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+        </Style>
+
+        <!-- ── Wheel scrolling stays inside a box (#24) ─────────────────────
+             Over a text box, list or table with its own scroll bar, the mouse wheel scrolls only
+             that box and stops at its end; it no longer goes on to scroll the page around it.
+             Page-level ScrollViewers keep the default. -->
+        <Style Selector="TextBox">
+            <Setter Property="ScrollViewer.IsScrollChainingEnabled" Value="False"/>
+        </Style>
+        <Style Selector="ListBox">
+            <Setter Property="ScrollViewer.IsScrollChainingEnabled" Value="False"/>
+        </Style>
+        <Style Selector="DataGrid">
+            <Setter Property="ScrollViewer.IsScrollChainingEnabled" Value="False"/>
+        </Style>
+
+        <!-- ── Lists (logs): single-spaced rows ───────────────────────────── -->
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding"   Value="6,1"/>
+            <Setter Property="MinHeight" Value="0"/>
+        </Style>
+    </Application.Styles>
+
+</Application>

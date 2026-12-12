@@ -1,74 +1,106 @@
 # FITS Calibrator
 
-A Python/Tkinter desktop application for automated FITS image calibration and plate-solving for astrophotography workflows.
+Calibrates astronomical light frames with master bias, darks and flats, and plate-solves them with
+[ASTAP](https://www.hnsky.org/astap.htm) or [StarFix](https://github.com/ArtTrail/StarFix) (either one, or one as a
+fallback for the other). It works on every frame already in a folder, or on each new frame as the capture program saves it,
+with a scheduled start and stop for unattended nights. It also builds and quality-checks master frames.
 
-![FITS Calibrator v2.2.0](screenshots/fits_calibrator_main.png)
+Version 3.0 is a native C#/Avalonia application for Windows, macOS (Apple silicon and Intel) and Linux, and no longer needs
+Python. Its calibration reproduces version 2.x (Python/ccdproc) exactly; see the User Guide's Appendix A.
+
+![Run tab](Docs/images/run_tab.png)
 
 ## Features
 
-- **Calibrate Science Frames** — applies bias subtraction, dark subtraction (exposure-scaled), and flat correction to raw FITS images
-- **Create Master Cal Files** — build master bias, dark, and flat frames from sets of calibration frames
-- **Plate-solving** via [ASTAP](https://www.hnsky.org/astap.htm) — automatically solves WCS coordinates for each calibrated frame
-- **Monitor mode** — watches an input directory and processes new FITS files automatically as they arrive, with optional scheduled start/stop times
-- **Process Existing Files** — one-shot batch calibration/plate-solving of all FITS files currently in the input directory
-- **Flexible calibration inputs** — use raw calibration frames or pre-built master files
-- **Live status counters** — tracks calibrated, plate-solved, and failed file counts per session
-- **Settings persistence** — all paths and options saved automatically between sessions
+- **Calibration with master files or raw frames:** bias, darks, flats and dark flats. Raw frame folders are combined into
+  masters each time a run starts, with a sigma-clipped mean or median.
+- **Scaled darks:** one long master dark plus a master bias, scaled down to each light's exposure. The **Set Up Scaled Darks**
+  wizard picks and checks the masters step by step and fills in the Data tab.
+- **Dark and flat libraries:** each light gets the master dark for its exposure and the master flat for its filter, so a
+  whole multi-filter night calibrates in one run. Optionally, calibrated lights go into a folder for each filter.
+- **Night plan:** watch or process several target folders in one run, each with its own output folder. A folder whose lights
+  don't match the masters stops on its own while the others carry on.
+- **Header check before anything is written:** exposure, gain, offset, binning, temperature, filter and size of the masters
+  are compared with the lights. **Check Masters** runs the check on its own.
+- **Plate solving** with ASTAP and/or StarFix, plus an optional ASTAP blind search as a last resort. The solved RA/DEC is
+  written back to the header.
+- **Master Frames tab:** build a master from a folder (or one per subfolder), with a quality summary after each build.
+- **QC tab:** check any master (from FITS Calibrator or other software) for fitness, with statistics, a preview, a
+  histogram, and a comparison with a second master.
+- **Activity Log** that can pop out into its own window, plus a full session log (Tools → Diagnostics).
 
-## Requirements
+## Screenshots
 
-- Windows 10/11
-- Python 3.10+ with the following packages:
-  - `astropy`
-  - `numpy`
-  - `watchdog`
-- [ASTAP](https://www.hnsky.org/astap.htm) (required for plate-solving)
+**Night plan:** several targets in one run.
 
-## Installation
+![Night plan](Docs/images/run_nightplan.png)
 
-```bash
-pip install astropy numpy watchdog
-python fits_solver.py
+**Data tab:** directories, masters (each with a status line) and calibration options.
+
+![Data tab](Docs/images/data_tab.png)
+
+**Set Up Scaled Darks wizard**
+
+![Scaled darks wizard](Docs/images/wizard_dark.png)
+
+**QC tab:** checking a master flat and comparing it with an older one.
+
+![QC tab](Docs/images/qc_tab.png)
+
+**Plate Solve tab**
+
+![Plate Solve tab](Docs/images/platesolve_tab.png)
+
+**Master Frames tab:** building a master flat with dark flats.
+
+![Master Frames tab](Docs/images/masters_flat_darkflats.png)
+
+## Download
+
+Get it from the [Releases](https://github.com/ArtTrail/FITS-Calibrator/releases) page. Version 3.0.0 is not released yet;
+until it is, the latest release is 2.2.2 (Python). Version 3.0.0 will come as:
+
+| Platform | File |
+|---|---|
+| Windows (installer, self-updating) | `FITSCalibrator-Setup-v3.0.0.exe` |
+| Windows (portable) | `FITSCalibrator-v3.0.0-win-x64.zip` |
+| macOS, Apple silicon | `FITSCalibrator-v3.0.0-osx-arm64.dmg` |
+| macOS, Intel | `FITSCalibrator-v3.0.0-osx-x64.dmg` |
+| Linux | `FITSCalibrator-v3.0.0-linux-x64.zip` |
+
+The macOS app is ad-hoc signed, not notarized. The first time, open it with right-click → Open → Open.
+
+Plate solving needs either ASTAP with one of its star catalogs, or StarFix with its Gaia catalog, installed separately.
+
+## Documentation
+
+In the app: Help → User Guide (it can also be saved as a PDF). Also in this repository:
+[USER_GUIDE.md](USER_GUIDE.md) and [the PDF](Docs/FITSCalibrator_User_Guide.pdf).
+
+## Building
+
+```
+dotnet build FITSCalibrator.csproj -c Release
+dotnet publish FITSCalibrator.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/win-x64
 ```
 
-Or use the included `FITS Calibrator.bat` launcher.
+- `installer/FITSCalibrator.iss` is the Inno Setup script for the Windows installer.
+- `macos/publish_mac.sh` builds the macOS DMGs.
+- `tools/build_userguide_view.py` regenerates `Views/UserGuideView.axaml` from `USER_GUIDE.md`.
+- `tools/build_userguide_pdf.py` rebuilds the PDF.
+- `tools/make_icon.py` regenerates the icon.
 
-## Building the Executable
+The tests in `Tests/` are console programs (`dotnet run`):
 
-Requires [PyInstaller](https://pyinstaller.org/):
+- `Validation` compares the calibration engine with reference outputs from version 2.2.3.
+- `Pipeline` runs the batch, missing-master and folder-watch paths end to end.
+- `Features` covers the libraries, scaled darks, filter folders and the Night plan.
 
-```bash
-pip install pyinstaller
-pyinstaller "FITS Calibrator 2.2.0.spec"
-```
+## Version history
 
-The onedir build will be created in the `dist/` folder.
-
-## Usage
-
-1. Set the **Input Directory** (folder containing your raw FITS light frames).
-2. Set the **Output Directory** (calibrated files are written to a `Calibrated/` subdirectory inside this folder).
-3. Under **Calibration**, enable calibration and select your dark, flat, and/or bias files (or master files).
-4. Under **Platesolve**, enable plate-solving and point to your ASTAP executable.
-5. Use **Start Monitoring** to watch for new files, or **Process Existing Files** to batch-process what's already in the input directory.
-
-## Pipeline
-
-```
-Input Dir → Calibrated/image_CAL.fits (plate-solved in place, no separate WCS copy)
-```
-
-## Version History
-
-| Version | Date       | Notes                                      |
-|---------|------------|--------------------------------------------|
-| 2.2.3   | 2026-12-08 | Fixed #14: a missing or unreadable calibration master (or a missing/empty raw-frames folder) no longer gets skipped silently — calibration stops before processing any frame and the log names the missing file |
-| 2.2.2   | 2026-08-29 | Platesolve retries a failed directed solve with a full blind (180°, auto-FOV) search before giving up (new toggle, default on) — fixes total solve failure when the FITS header RA/DEC is significantly wrong (mount sync/pointing error), which put the true field outside the directed search radius; on any successful solve, RA/DEC header keywords are now overwritten with the solved field-center position (ASTAP's -update never corrected them itself) |
-| 2.2.1   | 2026-07-26 | Data/Control tabs; window size reduced ~40%; ASTAP install helper (auto-detect, download link, executable + catalog detection); per-field calibration-folder browse memory; fixed Schedule Stop never firing; Schedule Start "time already passed" prompt (start now vs. tomorrow); Enable Calibration text wrapping fix; User Guide audited + Appendix added on calibration packages/methods |
-| 2.2.0   | 2026-03-28 | Added "Use master files" toggle; UI sizing improvements |
-| 2.1.x   | 2026       | Plate-solve integration, schedule stop     |
-| 2.0.0   | 2026       | Full rewrite with Monitor + batch modes    |
+The full history is in the app (Help → Revision History). Versions 2.x were Python/Tkinter; their source is in this
+repository's history and in the `v2.2.x` tags.
 
 ## License
 
-MIT License — © Art Trail 2026. See [LICENSE](LICENSE) for details.
+MIT. See [LICENSE](LICENSE).

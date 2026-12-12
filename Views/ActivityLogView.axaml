@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             x:DataType="vm:ProcessingViewModel"
+             x:Class="FitsCalibrator.Views.ActivityLogView">
+    <DockPanel Margin="8,7,8,8">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+            <Button DockPanel.Dock="Right" Classes="toolbar" Content="Clear" Command="{Binding ClearActivityCommand}"
+                    ToolTip.Tip="Empties the Activity Log (here and on the Run tab). Tools → Diagnostics shows the whole session log."/>
+            <TextBlock Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Text="A live copy of the Run tab's Activity Log. Closing this window doesn't affect the run."/>
+        </DockPanel>
+        <Border Background="{StaticResource BrushBg2}" CornerRadius="4">
+            <ListBox x:Name="ActivityList" ItemsSource="{Binding ActivityLines}" Background="Transparent">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LogLine">
+                        <SelectableTextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontFamily="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12.5" TextWrapping="Wrap"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+    </DockPanel>
+</UserControl>
