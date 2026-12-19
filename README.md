@@ -24,6 +24,9 @@ Python. Its calibration reproduces version 2.x (Python/ccdproc) exactly; see the
   are compared with the lights. **Check Masters** runs the check on its own.
 - **Plate solving** with ASTAP and/or StarFix, plus an optional ASTAP blind search as a last resort. The solved RA/DEC is
   written back to the header.
+- **Compressed FITS (.fz):** reads RICE_1, GZIP_1 and GZIP_2 tile-compressed frames (NINA's RICE, GZIP1, GZIP2), and can
+  save calibrated lights as `_CAL.fits.fz` (RICE_1, the NASA-preferred HEASARC standard, by default): about 4.7× smaller,
+  each file read back and verified before the uncompressed copy is deleted.
 - **Master Frames tab:** build a master from a folder (or one per subfolder), with a quality summary after each build.
 - **QC tab:** check any master (from FITS Calibrator or other software) for fitness, with statistics, a preview, a
   histogram, and a comparison with a second master.
@@ -61,11 +64,11 @@ From the [latest release](https://github.com/ArtTrail/FITS-Calibrator/releases/l
 
 | Platform | File |
 |---|---|
-| Windows (installer, self-updating) | `FITSCalibrator-Setup-v3.0.0.exe` |
-| Windows (portable) | `FITSCalibrator-v3.0.0-win-x64.zip` |
-| macOS, Apple silicon | `FITSCalibrator-v3.0.0-osx-arm64.dmg` |
-| macOS, Intel | `FITSCalibrator-v3.0.0-osx-x64.dmg` |
-| Linux | `FITSCalibrator-v3.0.0-linux-x64.zip` |
+| Windows (installer, self-updating) | `FITSCalibrator-Setup-v3.1.0.exe` |
+| Windows (portable) | `FITSCalibrator-v3.1.0-win-x64.zip` |
+| macOS, Apple silicon | `FITSCalibrator-v3.1.0-osx-arm64.dmg` |
+| macOS, Intel | `FITSCalibrator-v3.1.0-osx-x64.dmg` |
+| Linux | `FITSCalibrator-v3.1.0-linux-x64.zip` |
 
 The macOS app is ad-hoc signed, not notarized. The first time, open it with right-click → Open → Open.
 
@@ -94,6 +97,7 @@ The tests in `Tests/` are console programs (`dotnet run`):
 - `Validation` compares the calibration engine with reference outputs from version 2.2.3.
 - `Pipeline` runs the batch, missing-master and folder-watch paths end to end.
 - `Features` covers the libraries, scaled darks, filter folders and the Night plan.
+- `Compression` covers .fz input through the pipeline, compressed output, master building from .fz frames and the folder watcher.
 
 ## Version history
 

@@ -141,6 +141,15 @@ public class AppConfig
     public bool RawCombineMean { get; set; } = true;
     /// <summary>Calibrated lights go into a subfolder of Calibrated for each filter.</summary>
     public bool FilterSubfolders { get; set; }
+    /// <summary>Issues #30/#31: compression for calibrated lights — "None" (default: plain .fits),
+    /// "RICE_1", "GZIP_2" or "GZIP_1" (written as &lt;frame&gt;_CAL.fits.fz).</summary>
+    public string OutputCompression { get; set; } = "None";
+    /// <summary>Rounding (quantize) level q: steps of tile noise ÷ q. Default 16.</summary>
+    public double QuantizeLevel { get; set; } = 16;
+    /// <summary>No rounding at all (GZIP only; float frames then shrink only ~1.2×).</summary>
+    public bool CompressLossless { get; set; }
+    /// <summary>"SUBTRACTIVE_DITHER_2" (default), "SUBTRACTIVE_DITHER_1" or "NO_DITHER".</summary>
+    public string QuantizeDither { get; set; } = "SUBTRACTIVE_DITHER_2";
     /// <summary>Run tab: Monitor and Process Existing Files use the Night plan's folders instead of
     /// the Data tab's Input/Output Directory.</summary>
     public bool UseNightPlan { get; set; }

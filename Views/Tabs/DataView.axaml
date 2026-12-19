@@ -16,7 +16,7 @@
             <!-- ── Directories ─────────────────────────────────────────────── -->
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <TextBlock Classes="h2" Text="Directories" VerticalAlignment="Center"/>
-                <ctrl:HelpButton HelpTitle="Directories" HelpText="Input Directory&#10;The folder your light frames are in, or that your capture program (NINA, for example) saves new frames to. Subfolders are included, so a NINA folder with one subfolder per night or filter works as it is. Files ending .fits, .fit and .fts are processed.&#10;&#10;Output Directory&#10;Calibrated frames are saved in a folder called Calibrated inside it, as &lt;frame&gt;_CAL.fits. It follows the Input Directory until you choose a different folder. Input and Output can be the same folder: nothing inside Calibrated is ever processed again.&#10;&#10;A folder for each filter&#10;Tick 'Put calibrated lights in a folder for each filter' to sort them by the FILTER in each light's header: Calibrated\V\, Calibrated\R\, Calibrated\SR\ and so on. A light with no FILTER goes into Calibrated\No filter\. This works with one flat or a flat library.&#10;&#10;Plate solving&#10;With Calibration on, the _CAL.fits file is plate-solved. With Calibration off, the original frame is plate-solved in place."/>
+                <ctrl:HelpButton HelpTitle="Directories" HelpText="Input Directory&#10;The folder your light frames are in, or that your capture program (NINA, for example) saves new frames to. Subfolders are included, so a NINA folder with one subfolder per night or filter works as it is. Files ending .fits, .fit and .fts are processed, and compressed .fz files (RICE_1, GZIP_1 or GZIP_2, for example NINA's RICE, GZIP1 and GZIP2) are read too.&#10;&#10;Output Directory&#10;Calibrated frames are saved in a folder called Calibrated inside it, as &lt;frame&gt;_CAL.fits. It follows the Input Directory until you choose a different folder. Input and Output can be the same folder: nothing inside Calibrated is ever processed again.&#10;&#10;A folder for each filter&#10;Tick 'Put calibrated lights in a folder for each filter' to sort them by the FILTER in each light's header: Calibrated\V\, Calibrated\R\, Calibrated\SR\ and so on. A light with no FILTER goes into Calibrated\No filter\. This works with one flat or a flat library.&#10;&#10;Compress calibrated lights&#10;None keeps plain &lt;frame&gt;_CAL.fits files. RICE_1, GZIP_2 or GZIP_1 save &lt;frame&gt;_CAL.fits.fz instead, about 4–5× smaller, by rounding each pixel to a small step of the background noise (noise ÷ the rounding level; 16 changes the noise by about 0.02 %). Each file is plate-solved first, then compressed, read back and checked pixel by pixel; only then is the uncompressed copy deleted. If anything fails, the uncompressed file stays.&#10;&#10;Plate solving&#10;With Calibration on, the _CAL.fits file is plate-solved. With Calibration off, the original frame is plate-solved in place (not possible for a compressed .fz frame)."/>
             </StackPanel>
             <TextBlock Classes="hint" TextWrapping="Wrap"
                        Text="Input Directory: the folder your capture program saves light frames to (subfolders are included). Output Directory: calibrated frames go into a Calibrated folder inside it (with a subfolder for each filter if you tick the box below), named &lt;frame&gt;_CAL.fits. It follows the Input Directory until you choose a different one."/>
@@ -37,6 +37,28 @@
             <CheckBox Content="Put calibrated lights in a folder for each filter" IsChecked="{Binding FilterSubfolders}" Margin="0,-4,0,0"
                       IsEnabled="{Binding SettingsEditable}"
                       ToolTip.Tip="Each calibrated light goes into Calibrated\&lt;filter&gt;\ (Calibrated\V\, Calibrated\R\ and so on), named after the FILTER in its header. A light with no FILTER goes into Calibrated\No filter\. Unticked: every light goes into Calibrated\ itself. Only used when Calibration is on."/>
+
+            <!-- Issues #30/#31: compressed output -->
+            <Grid ColumnDefinitions="Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto" IsEnabled="{Binding SettingsEditable}" Margin="0,2,0,0">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Compress calibrated lights:" VerticalAlignment="Center" Margin="0,0,7,6"/>
+                <ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{Binding CompressionChoices}" SelectedIndex="{Binding CompressionIndex}"
+                          MinWidth="300" Margin="0,0,0,6"
+                          ToolTip.Tip="None: plain &lt;frame&gt;_CAL.fits (as before).&#10;RICE_1: NASA-preferred, HEASARC's recommended standard (fpack's default), used by professional archives. About 4.7× smaller; opens about 2.4× faster than GZIP_2.&#10;GZIP_2: about 6 % smaller than RICE_1 on calibrated frames, slower to open.&#10;GZIP_1: slow to write and larger. Not recommended.&#10;Compressed files are saved as &lt;frame&gt;_CAL.fits.fz."/>
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Rounding level:" VerticalAlignment="Center" Margin="0,0,7,6" IsVisible="{Binding CompressionOn}"/>
+                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="12" Margin="0,0,0,6" IsVisible="{Binding CompressionOn}">
+                    <TextBox Text="{Binding QuantizeText}" MinWidth="70" IsEnabled="{Binding RoundingOn}"
+                             ToolTip.Tip="Pixel values are rounded to steps of (background noise ÷ level). 16 adds about 0.02 % noise. fpack's own default is 4 (smaller files, more rounding)."/>
+                    <CheckBox Content="Lossless (no rounding)" IsChecked="{Binding CompressLossless}" IsVisible="{Binding LosslessAllowed}" VerticalAlignment="Center"
+                              ToolTip.Tip="Store every pixel exactly. Calibrated frames are floating point with noise in every bit, so lossless compression only makes them about 1.2× smaller. GZIP only: RICE_1 can't store floating-point pixels without rounding."/>
+                </StackPanel>
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Dither:" VerticalAlignment="Center" Margin="0,0,7,0" IsVisible="{Binding CompressionOn}"/>
+                <ComboBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{Binding DitherChoices}" SelectedIndex="{Binding DitherIndex}"
+                          MinWidth="300" IsVisible="{Binding CompressionOn}" IsEnabled="{Binding RoundingOn}"
+                          ToolTip.Tip="Dithering adds a known random offset before rounding and takes it away when the file is read, so the rounding is unbiased.&#10;SUBTRACTIVE_DITHER_2 also keeps pixels that are exactly 0 exactly 0 (recommended).&#10;NO_DITHER rounds without dithering. Not recommended."/>
+            </Grid>
+            <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding CompressionSummary}" Margin="0,-2,0,0"/>
 
             <Rectangle Height="1" Fill="{StaticResource BrushSep}" Margin="0,8,0,0"/>
 

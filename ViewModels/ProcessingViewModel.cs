@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FitsCalibrator.Core.Fits;
 using FitsCalibrator.Core.Pipeline;
 using FitsCalibrator.Services;
 
@@ -49,6 +50,7 @@ public partial class ProcessingViewModel : ViewModelBase
         _inputDir = _cfg.InputDir;
         _outputDir = _cfg.OutputDir;
         _filterSubfolders = _cfg.FilterSubfolders;
+        LoadCompressionFromConfig();
         _useNightPlan = _cfg.UseNightPlan;
         foreach (var r in _cfg.NightPlan ?? new()) PlanRows.Add(new NightPlanRowViewModel(this, r));
         PropertyChanged += (_, e) =>
@@ -139,6 +141,77 @@ public partial class ProcessingViewModel : ViewModelBase
     [ObservableProperty] private string _outputDir = "";
     /// <summary>Calibrated lights go into Calibrated\&lt;filter&gt;\.</summary>
     [ObservableProperty] private bool _filterSubfolders;
+
+    // ── Issues #30/#31: compressed output ──
+    private static readonly string[] CompressionTexts =
+    {
+        "None: plain .fits (uncompressed)",
+        "RICE_1: NASA-preferred, HEASARC's recommended standard (fpack default)",
+        "GZIP_2: a little smaller, slower to open",
+        "GZIP_1: slow to write, larger; not recommended",
+    };
+    private static readonly string[] CompressionCodes = { "None", "RICE_1", "GZIP_2", "GZIP_1" };
+    private static readonly string[] DitherTexts =
+    {
+        "SUBTRACTIVE_DITHER_2: dithered, exact zeros kept (recommended)",
+        "SUBTRACTIVE_DITHER_1: dithered",
+        "NO_DITHER: plain rounding (not recommended)",
+    };
+    private static readonly string[] DitherCodes = { "SUBTRACTIVE_DITHER_2", "SUBTRACTIVE_DITHER_1", "NO_DITHER" };
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompressionOn), nameof(LosslessAllowed), nameof(RoundingOn), nameof(CompressionSummary))]
+    private int _compressionIndex;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(RoundingOn), nameof(CompressionSummary))] private bool _compressLossless;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CompressionSummary))] private string _quantizeText = "16";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CompressionSummary))] private int _ditherIndex;
+
+    public IReadOnlyList<string> CompressionChoices => CompressionTexts;
+    public IReadOnlyList<string> DitherChoices => DitherTexts;
+    public bool CompressionOn => CompressionIndex > 0;
+    /// <summary>RICE_1 can't store floats without rounding; GZIP can.</summary>
+    public bool LosslessAllowed => CompressionIndex >= 2;
+    public bool RoundingOn => CompressionOn && !(LosslessAllowed && CompressLossless);
+
+    partial void OnCompressionIndexChanged(int value)
+    {
+        if (!LosslessAllowed && CompressLossless) CompressLossless = false;
+    }
+
+    public string CompressionSummary
+    {
+        get
+        {
+            if (!CompressionOn) return "Calibrated lights are saved as <frame>_CAL.fits.";
+            var o = BuildCompression();
+            return o is null
+                ? "⚠  The rounding level must be a number from 1 to 1000."
+                : $"Calibrated lights are saved as <frame>_CAL.fits.fz ({o.Describe()}). Each file is read back and checked before the uncompressed copy is deleted.";
+        }
+    }
+
+    private void LoadCompressionFromConfig()
+    {
+        CompressionIndex = Math.Max(0, Array.IndexOf(CompressionCodes, _cfg.OutputCompression ?? "None"));
+        CompressLossless = _cfg.CompressLossless && LosslessAllowed;
+        QuantizeText = (_cfg.QuantizeLevel > 0 ? _cfg.QuantizeLevel : 16).ToString("0.###", CultureInfo.InvariantCulture);
+        DitherIndex = Math.Max(0, Array.IndexOf(DitherCodes, _cfg.QuantizeDither ?? ""));
+    }
+
+    private double? ParseQuantize() =>
+        double.TryParse(QuantizeText.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var q)
+        && q >= 1 && q <= 1000 ? q : null;
+
+    /// <summary>The output compression, null when off (or the level is invalid).</summary>
+    private FzOptions? BuildCompression()
+    {
+        if (!CompressionOn) return null;
+        var type = CompressionIndex switch { 1 => FzType.Rice1, 2 => FzType.Gzip2, _ => FzType.Gzip1 };
+        if (LosslessAllowed && CompressLossless) return new FzOptions { Type = type, QuantizeLevel = 0 };
+        if (ParseQuantize() is not double q) return null;
+        var dither = DitherIndex switch { 1 => FzDither.SubtractiveDither1, 2 => FzDither.NoDither, _ => FzDither.SubtractiveDither2 };
+        return new FzOptions { Type = type, QuantizeLevel = q, Dither = dither };
+    }
 
     // ── Night plan (Run tab): several folders in one run ─────────────────────────────────
     /// <summary>Monitor, Process Existing Files and Check Masters use the Night plan's folders
@@ -475,6 +548,10 @@ public partial class ProcessingViewModel : ViewModelBase
         _cfg.InputDir = InputDir.Trim();
         _cfg.OutputDir = OutputDir.Trim();
         _cfg.FilterSubfolders = FilterSubfolders;
+        _cfg.OutputCompression = CompressionCodes[Math.Clamp(CompressionIndex, 0, CompressionCodes.Length - 1)];
+        _cfg.CompressLossless = CompressLossless;
+        if (ParseQuantize() is double q) _cfg.QuantizeLevel = q;
+        _cfg.QuantizeDither = DitherCodes[Math.Clamp(DitherIndex, 0, DitherCodes.Length - 1)];
         _cfg.UseNightPlan = UseNightPlan;
         _cfg.NightPlan = PlanRows.Select(r => r.ToConfig()).ToList();
         _cfg.CalEnabled = CalEnabled;
@@ -503,6 +580,7 @@ public partial class ProcessingViewModel : ViewModelBase
     public void ReloadFromConfig()
     {
         InputDir = _cfg.InputDir; OutputDir = _cfg.OutputDir; FilterSubfolders = _cfg.FilterSubfolders;
+        LoadCompressionFromConfig();
         UseNightPlan = _cfg.UseNightPlan;
         PlanRows.Clear();
         foreach (var r in _cfg.NightPlan ?? new()) PlanRows.Add(new NightPlanRowViewModel(this, r) { Editable = SettingsEditable });
@@ -525,6 +603,8 @@ public partial class ProcessingViewModel : ViewModelBase
     private List<string> Validate(bool batch)
     {
         var errors = new List<string>();
+        if (CalEnabled && RoundingOn && ParseQuantize() is null)
+            errors.Add("• Data tab → Compress calibrated lights: the rounding level must be a number from 1 to 1000 (16 is recommended).");
         if (UseNightPlan)
         {
             var rows = EnabledPlanRows();
@@ -587,6 +667,7 @@ public partial class ProcessingViewModel : ViewModelBase
             FlatLibrary = UsingFlatLibrary,
             ScaleDarks = ScaleDarks,
             FilterSubfolders = CalEnabled && FilterSubfolders,
+            OutputCompression = CalEnabled ? BuildCompression() : null,
             RawCombineMean = !UseMasterFiles && RawCombineMean,
             PlateSolveEnabled = PlateSolveEnabled,
             Solvers = new SolverSetup(PrimarySolver, FallbackSolver, _cfg.AstapExe.Trim(), _cfg.StarFixDir.Trim(), ParseRadius(), BlindRetry),
@@ -609,6 +690,7 @@ public partial class ProcessingViewModel : ViewModelBase
             _log.Info($"  Output dir  : {o.OutputDir}");
         }
         if (o.FilterSubfolders) _log.Info("  Output      : a Calibrated subfolder for each filter");
+        if (o.OutputCompression is { } fz) _log.Info($"  Compression : {fz.Describe()} → <frame>_CAL.fits.fz (each file verified)");
         _log.Info($"  Platesolve  : {(o.PlateSolveEnabled ? "ON" : "OFF")}");
         if (o.PlateSolveEnabled)
         {

@@ -11,6 +11,14 @@ public static class RevisionHistoryData
 {
     public static readonly RevisionEntry[] All =
     [
+        new("3.1.0", "2026-12-19",
+        [
+            "• New (#30, #31): reads tile-compressed FITS (.fz, .fits.fz): RICE_1, GZIP_1 and GZIP_2, the types NINA writes as RICE, GZIP1 and GZIP2, for integer camera frames and rounded (quantized) floating-point frames. Lights, darks, flats, bias frames and masters can all be .fz, on every tab, in a Night plan and in the folder watcher. Pixels are identical to what astropy reads. HCOMPRESS_1 and PLIO_1 are not supported and are reported with a clear message.",
+            "• New (#30, #31): Compress calibrated lights on the Data tab. None (the default) keeps <frame>_CAL.fits. RICE_1 (NASA-preferred: HEASARC's recommended standard, fpack's default), GZIP_2 or GZIP_1 save <frame>_CAL.fits.fz instead: on an ASI183 frame RICE_1 is 77 → 16.8 MB, 4.6× smaller. Pixels are rounded to 1/16 of the background noise (the Rounding level), with SUBTRACTIVE_DITHER_2 dither so the rounding is unbiased and exact zeros stay zero; GZIP can also be lossless.",
+            "• Safety: each calibrated frame is plate-solved first, then compressed, read back and checked pixel by pixel (within half a rounding step, NaNs and zeros kept). Only then is the uncompressed copy deleted; if anything fails, it stays and the log says why. The log gives the sizes before and after.",
+            "• A compressed raw frame is not plate-solved in place (Calibration off), since solving writes into its header; the log says so. With Calibration on, the calibrated copy is solved as usual.",
+            "• The User Guide has a new section, Compressed FITS (.fz), and four new references (Pence et al. 2009 and 2010, the FITS Tiled Image Compression Convention, HEASARC's fpack documentation).",
+        ]),
         new("3.0.0", "2026-12-11",
         [
             "• New: FITS Calibrator is now a native C# application, like StarFix, VariLab and TransitLab. It no longer needs Python, astropy or ccdproc, starts in a moment, and runs on Windows, macOS (Apple silicon and Intel) and Linux.",

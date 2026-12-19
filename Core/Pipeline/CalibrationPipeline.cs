@@ -40,6 +40,10 @@ public sealed record PipelineOptions
     /// the light has no FILTER keyword) instead of all into Calibrated\.</summary>
     public bool FilterSubfolders { get; init; }
     public bool PlateSolveEnabled { get; init; }
+    /// <summary>Issues #30/#31: calibrated lights are written compressed (&lt;name&gt;_CAL.fits.fz) when
+    /// this is not None — after plate solving, verified pixel by pixel before the uncompressed copy
+    /// is deleted.</summary>
+    public FzOptions? OutputCompression { get; init; }
     public SolverSetup Solvers { get; init; } = new(SolverNames.Astap, SolverNames.None, "", "", 0.5, true);
 }
 
@@ -133,8 +137,26 @@ public sealed class CalibrationPipeline : IDisposable
         StopWatching();
     }
 
-    public static bool IsFits(string path) =>
-        FitsExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+    /// <summary>A FITS file by name: .fits/.fit/.fts, or a tile-compressed one ending in .fz
+    /// (x.fits.fz, x.fz — issues #30/#31).</summary>
+    public static bool IsFits(string path)
+    {
+        var ext = Path.GetExtension(path);
+        if (ext.Equals(".fz", StringComparison.OrdinalIgnoreCase)) return true;
+        return FitsExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>True for a .fz (tile-compressed) file name.</summary>
+    public static bool IsFz(string path) => Path.GetExtension(path).Equals(".fz", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The file name without its FITS extension(s): "a.fits" → "a", "a.fits.fz" → "a", "a.fz" → "a".</summary>
+    public static string BaseName(string path)
+    {
+        var name = Path.GetFileName(path);
+        if (IsFz(name)) name = Path.GetFileNameWithoutExtension(name);
+        return FitsExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase)
+            ? Path.GetFileNameWithoutExtension(name) : name;
+    }
 
     public const string NoFilterFolder = "No filter";
 
@@ -596,15 +618,50 @@ public sealed class CalibrationPipeline : IDisposable
             if (_o.PlateSolveEnabled)
             {
                 var src = calPath ?? path;
-                bool ok = await PlateSolver.SolveAsync(src, _o.Solvers, _log);
+                bool ok;
+                if (calPath is null && IsFz(path))
+                {
+                    // Solving in place edits the header, which a compressed raw frame can't take.
+                    _log.Error($"Not plate-solved: {Path.GetFileName(path)} is compressed (.fz). Turn Calibration on (the calibrated copy is solved), or solve an uncompressed copy.");
+                    ok = false;
+                }
+                else ok = await PlateSolver.SolveAsync(src, _o.Solvers, _log);
                 lock (_countGate) { if (ok) _psDone++; else _psFailed++; }
                 RaiseCounters();
             }
+
+            if (calPath is not null && _o.OutputCompression is { Type: not FzType.None } fz)
+                await Task.Run(() => CompressCalibrated(calPath, fz));
             StatusChanged?.Invoke("● Watching");
         }
         finally
         {
             _processing.Release();
+        }
+    }
+
+    /// <summary>Issues #30/#31: replaces Output\Calibrated\…\&lt;name&gt;_CAL.fits with &lt;name&gt;_CAL.fits.fz.
+    /// The compressed file is read back and checked pixel by pixel first; the uncompressed file is
+    /// deleted only after that check passes. On any failure the uncompressed file stays.</summary>
+    private void CompressCalibrated(string calPath, FzOptions fz)
+    {
+        var fzPath = calPath + ".fz";
+        try
+        {
+            var data = FitsFile.ReadImageDouble(calPath, out var hdu);
+            var px = new float[data.Length];
+            for (int i = 0; i < px.Length; i++) px[i] = (float)data[i];
+            long before = new FileInfo(calPath).Length;
+            var r = FzWriter.Write(fzPath, hdu.Cards, px, hdu.Width, hdu.Height, fz);
+            File.Delete(calPath);
+            double ratio = r.Bytes > 0 ? (double)before / r.Bytes : 0;
+            _log.Success($"Compressed → {Path.GetFileName(fzPath)} ({fz.Describe()}): {before / 1048576.0:0.0} → {r.Bytes / 1048576.0:0.0} MB, {ratio:0.0}× smaller; verified" +
+                         (fz.Lossless ? " (lossless)." : $" (largest change {r.MaxStepRatio:0.00} of a rounding step)."));
+        }
+        catch (Exception ex)
+        {
+            try { if (File.Exists(fzPath)) File.Delete(fzPath); } catch { }
+            _log.Error($"Compression failed for {Path.GetFileName(calPath)}: {ex.Message}. The uncompressed calibrated file was kept.");
         }
     }
 
@@ -662,7 +719,7 @@ public sealed class CalibrationPipeline : IDisposable
             _log.Error($"Calibration failed for {Path.GetFileName(path)}: {ex.Message}");
             return null;
         }
-        var outName = Path.GetFileNameWithoutExtension(path) + "_CAL.fits";
+        var outName = BaseName(path) + "_CAL.fits";
         try
         {
             var outDir = CalibratedDir;

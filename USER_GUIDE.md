@@ -214,11 +214,46 @@ Every choice you make is saved when you start a run, when you close the window, 
 
 ### Directories
 
-**Input Directory** — the folder that holds the light frames, or that your capture program saves new ones to. Subfolders are included (NINA, for example, saves each night and filter in its own subfolder). Files with the extensions `.fits`, `.fit` and `.fts` are processed.
+**Input Directory** — the folder that holds the light frames, or that your capture program saves new ones to. Subfolders are included (NINA, for example, saves each night and filter in its own subfolder). Files with the extensions `.fits`, `.fit` and `.fts` are processed, and so are tile-compressed `.fz` files (`.fits.fz`), for example from NINA with FITS compression turned on (see Compressed FITS below).
 
 **Output Directory** — where the `Calibrated` folder is created. It follows the Input Directory until you choose a different folder. Input and Output can be the same folder: anything inside `Calibrated` is never processed again.
 
 **Put calibrated lights in a folder for each filter** — tick it to sort the calibrated lights by the `FILTER` value in each light's header: `Calibrated\V\`, `Calibrated\R\`, `Calibrated\SR\` and so on, with the filter name exactly as your camera software wrote it. A light with no `FILTER` goes into `Calibrated\No filter\`. It works with one flat or a flat library, and is only used when Calibration is on. Unticked (the default), every calibrated light goes into `Calibrated` itself.
+
+### Compressed FITS (.fz)
+
+FITS Calibrator reads and writes **tile-compressed FITS**, the standard compressed form of FITS made by CFITSIO and fpack, and by NINA when its FITS compression is turned on. The file is a normal FITS file whose image is stored in small compressed pieces (one image row each), usually named `.fits.fz`. Astropy and other software built on CFITSIO open it directly, and so does VariLab 2.0.
+
+**Reading.** Lights, darks, flats, bias frames and masters can all be `.fz` files, on the Data tab, the Master Frames tab, the QC tab and in a Night plan; the folder watcher picks up new `.fz` frames as well. Three compression types are read:
+
+| Type | What it is | NINA's name |
+|---|---|---|
+| `RICE_1` | Rice coding. **NASA-preferred: HEASARC's recommended standard (fpack default)**, used by professional archives. | RICE |
+| `GZIP_1` | gzip of each piece. | GZIP1 |
+| `GZIP_2` | gzip after "shuffling" the bytes so that the high bytes sit together. Compresses camera frames best: a raw ASI183 frame becomes 5.4× smaller, losslessly. | GZIP2 |
+
+Both integer frames (straight from the camera) and floating-point frames (calibrated or masters, stored with rounding and dither) are read. The pixels are exactly the ones astropy reads from the same file. `HCOMPRESS_1` and `PLIO_1` are **not supported**: such a file is reported with a clear message and skipped. (HCOMPRESS was made for the Digitized Sky Survey and is rarely used today; PLIO is a format for pixel masks and can't hold a camera frame at all.)
+
+A compressed raw frame can't be plate-solved in place (Calibration off), because solving writes into its header. With Calibration on, the calibrated copy is solved as usual.
+
+**Writing compressed calibrated lights.** Below the Directories, **Compress calibrated lights** chooses how each calibrated light is saved:
+
+![Compress calibrated lights set to RICE_1, rounding level 16, SUBTRACTIVE_DITHER_2](Docs/images/compress_output.png)
+
+- **None** (the default): `<frame>_CAL.fits`, as before.
+- **RICE_1** (recommended): `<frame>_CAL.fits.fz`, about 4.7× smaller, and the fastest to open (about 2.4× faster than GZIP_2).
+- **GZIP_2**: about 6 % smaller than RICE_1, slower to open.
+- **GZIP_1**: larger. Not recommended.
+
+A calibrated frame is floating point, and its lowest bits hold nothing but noise, so it hardly compresses without rounding: a lossless copy is only about 1.2× smaller. So each pixel is rounded to a step of the background noise divided by the **Rounding level** (16 by default). With 16, the step is 1/16 of the noise, and rounding adds about 0.02 % to the total noise, far below anything photometry can see. The noise is measured separately for every image row, as fpack does. A higher level rounds less and makes larger files; fpack's own default is 4.
+
+**Dither** makes the rounding unbiased: a known random offset is added before rounding and taken away when the file is read. **SUBTRACTIVE_DITHER_2** (the default) also keeps pixels that are exactly 0 exactly 0. SUBTRACTIVE_DITHER_1 dithers every pixel. NO_DITHER rounds without dither (not recommended).
+
+With GZIP_1 or GZIP_2 you can tick **Lossless (no rounding)** to keep every pixel exactly (about 1.2× smaller). RICE_1 can't store floating-point pixels without rounding.
+
+**Safety.** The calibrated frame is written uncompressed first and plate-solved, then compressed to `<frame>_CAL.fits.fz`. The compressed file is read back and checked pixel by pixel: every pixel within half a rounding step (exactly equal when lossless), every NaN still NaN, and every 0 still 0 with SUBTRACTIVE_DITHER_2. Only then is the uncompressed `_CAL.fits` deleted. If anything fails, the uncompressed file stays and the log says why. The log line for each frame gives the type, the sizes before and after, and how much smaller the file is. Masters are always saved uncompressed.
+
+**Before archiving with rounding:** check it once on your own data. Calibrate one night both ways, run the same photometry (VariLab, for example) on the plain and the compressed frames, and compare the magnitudes star by star: the differences should be far below the magnitude errors.
 
 ### Calibration
 
@@ -545,7 +580,7 @@ Scaling works when the scaled error is well under 1 ADU everywhere, including th
 
 ## 10. Tips and Troubleshooting
 
-- **Nothing happens when a frame arrives.** Check that Monitor is Watching and that the frame is inside the Input Directory (or a subfolder) and has a `.fits`, `.fit` or `.fts` extension.
+- **Nothing happens when a frame arrives.** Check that Monitor is Watching and that the frame is inside the Input Directory (or a subfolder) and has a `.fits`, `.fit`, `.fts` or `.fz` extension.
 - **Every frame fails to plate-solve.** Check that the status lines on the Plate Solve tab show ✓. If they do, the header RA/DEC is probably wrong: with ASTAP as one of the solvers, leave the blind search ticked, or fix the mount's pointing.
 - **Some frames fail with one solver.** Choose the other solver as the fallback.
 - **"✗ Missing calibration master".** A ticked master file is missing (often moved or renamed) or a raw-frames folder is missing or empty. The Errors & Warnings panel names it.
@@ -557,6 +592,8 @@ Scaling works when the scaled error is well under 1 ADU everywhere, including th
 - **"has no dark-flat subtracted".** The master flat has no `DFLATSUB` record. Tick Dark flats with a matching dark-flat, or rebuild the flat on the Master Frames tab (Section 7).
 - **Is this master any good?** Open it on the QC tab (Section 8): ✓ means nothing looks wrong; each ⚠ says what to look at. To see what changed between an old and a new flat, compare them there.
 - **Where does Browse open?** Each Browse button opens in its own field's place: the folder of the path in that field, or, if the field is empty, the folder that same Browse was last used in. It never opens in the folder another field last used. The first time, it opens in Documents.
+- **"Compression failed … The uncompressed calibrated file was kept."** The compressed copy could not be written or did not read back exactly as expected (the reason follows). Nothing was lost: the `_CAL.fits` is still there.
+- **"… is compressed with HCOMPRESS_1 (or PLIO_1), which FITS Calibrator does not read".** Save the frames with RICE, GZIP1 or GZIP2 instead (in NINA's file settings), or uncompress them with funpack.
 - **Coming from 2.x.** File → Import 2.x Settings. Version 3.0 keeps its settings in `%AppData%\FITSCalibrator`, not beside the program, and writes the log there too.
 
 ---
@@ -567,7 +604,7 @@ Version 3.0 does in C# exactly what version 2.x did through Python's ccdproc, as
 
 ### Reading frames
 
-A light frame is read from the first header-and-data unit that holds a two-dimensional image, so frames whose image is in an extension work too. Integer data is scaled with `BZERO` and `BSCALE` (a 16-bit unsigned camera frame is stored with `BZERO = 32768`). The light frame is converted to 32-bit floating point before calibration. Tile-compressed (`.fz`) frames are not read.
+A light frame is read from the first header-and-data unit that holds a two-dimensional image, so frames whose image is in an extension work too. Integer data is scaled with `BZERO` and `BSCALE` (a 16-bit unsigned camera frame is stored with `BZERO = 32768`). The light frame is converted to 32-bit floating point before calibration. A tile-compressed (`.fz`) image is decompressed following the FITS Tile Compression Convention as CFITSIO implements it (RICE_1, GZIP_1 and GZIP_2, any tile size; quantized floats restored with `ZSCALE`, `ZZERO` and the subtractive-dither sequence; `ZBLANK` pixels become NaN). Its header is the image header the compressed table stands for: the table's own keywords (`ZIMAGE`, `ZCMPTYPE`, `TFORMn` and so on) are left out, and `BITPIX`/`NAXISn` come from `ZBITPIX`/`ZNAXISn`.
 
 ### Combining a master (raw frame folders and the Master Frames tab)
 
@@ -604,6 +641,8 @@ FLATCOR = 'ccd=<CCDData>, flat=<CCDData>'
 
 (only the lines for the corrections that were applied). With a dark library, dark scaling or the flat library, the masters used are also recorded: `DARKFILE` (with `DARKEXP`, `DARKSCAL` and `BIASFILE` when scaled) and `FLATFILE`. The file is written to a temporary name first and renamed when complete, so a half-written `_CAL.fits` never appears.
 
+With **Compress calibrated lights** on, the plate-solved `_CAL.fits` is then rewritten as `_CAL.fits.fz`: an empty primary header and a `BINTABLE` extension holding the image, one tile per row (`ZTILE1` = width, `ZTILE2` = 1), with every card of the `_CAL.fits` header kept in order. Floating-point pixels are quantized as CFITSIO's `fits_quantize_float` does: the row's noise is the smallest of CFITSIO's three MAD-based estimates (from 2nd-, 3rd- and 5th-order differences of pixels two apart), the step is noise ÷ level (`ZSCALE`), the zero point is the row minimum rounded to a whole number of steps (`ZZERO`), and the dither uses CFITSIO's random sequence with `ZDITHER0` taken from the file name, so a re-run writes the same file. NaN pixels are stored as `ZBLANK` (−2147483647). A row with no measurable noise is given a step of 10⁻⁷ of its value, so it is kept practically exactly.
+
 ### Plate solving
 
 ASTAP is run as `astap -f <file> -r <radius> -update`, and for the blind search `astap -f <file> -r 180 -update -fov 0`. A frame counts as solved when ASTAP's `.ini` file contains `PLTSOLVD=T`; ASTAP's `.ini` and `.wcs` side files are then deleted.
@@ -622,3 +661,7 @@ After a successful solve, the `RA` and `DEC` header values are replaced by the i
 6. Harris, C. R. et al. (2020), Array programming with NumPy, Nature 585, 357. [numpy.org](https://numpy.org)
 7. Pence, W. D. et al. (2010), Definition of the Flexible Image Transport System (FITS), version 3.0, A&A 524, A42; and the FITS Standard 4.0. [fits.gsfc.nasa.gov](https://fits.gsfc.nasa.gov/fits_standard.html)
 8. AAVSO Guide to CCD/CMOS Photometry, version 1.0 (2022), chapter 4 (calibration frames). [aavso.org](https://www.aavso.org)
+9. Pence, W. D., Seaman, R., & White, R. L. (2009), Lossless Astronomical Image Compression and the Effects of Noise, PASP 121, 414. [arXiv:0903.2140](https://arxiv.org/abs/0903.2140)
+10. Pence, W. D., White, R. L., & Seaman, R. (2010), Optimal Compression of Floating-Point Astronomical Images Without Significant Loss of Information, PASP 122, 1065. [arXiv:1007.1179](https://arxiv.org/abs/1007.1179)
+11. FITS Tiled Image Compression Convention, NASA FITS Support Office. [fits.gsfc.nasa.gov/registry/tilecompression.html](https://fits.gsfc.nasa.gov/registry/tilecompression.html)
+12. NASA HEASARC, fpack/funpack documentation. [heasarc.gsfc.nasa.gov/docs/software/fitsio/fpack/fpack.html](https://heasarc.gsfc.nasa.gov/docs/software/fitsio/fpack/fpack.html)

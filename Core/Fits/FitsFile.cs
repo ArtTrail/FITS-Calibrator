@@ -29,13 +29,19 @@ public sealed class FitsHdu
     public double Bzero { get; init; }
     public double Bscale { get; init; } = 1.0;
     public bool IsCompressed { get; init; }
+    /// <summary>Issues #30/#31: the tile-compression layout when this HDU is a compressed image
+    /// (.fz). Its Bitpix/Axes/Cards are then the IMAGE's (ZBITPIX, ZNAXISn, translated header), while
+    /// DataOffset/DataBytes still describe the compressed table on disk.</summary>
+    public TileCompression? Tiles { get; init; }
 
     public int Width => Axes.Length > 0 ? (int)Axes[0] : 0;
     public int Height => Axes.Length > 1 ? (int)Axes[1] : 0;
 
     /// <summary>A plain (uncompressed) 2-D image with pixels — what astropy reports as
     /// <c>hdu.data.ndim == 2</c>.</summary>
-    public bool IsImage2D => !IsCompressed && Naxis == 2 && Width > 0 && Height > 0 && Bitpix != 0
+    public bool IsImage2D => IsCompressed
+        ? Tiles is { IsSupported: true } && Naxis == 2 && Width > 0 && Height > 0
+        : Naxis == 2 && Width > 0 && Height > 0 && Bitpix != 0
                              && (Index == 0 || string.Equals(GetString("XTENSION")?.Trim(), "IMAGE", StringComparison.OrdinalIgnoreCase));
 
     public PixelType PixelType => Bitpix switch
@@ -328,6 +334,30 @@ public static class FitsFile
             long gcount = (long)(FitsCard.FindValue(cards, "GCOUNT")?.AsDouble() ?? 1);
             long dataBytes = naxis == 0 ? 0 : Math.Abs(bitpix) / 8 * Math.Max(gcount, 1) * (pcount + elements);
             bool compressed = FitsCard.FindValue(cards, "ZIMAGE")?.Raw.Trim() == "T";
+            var tiles = compressed ? TileCompression.TryParse(cards, pos) : null;
+            if (tiles is not null)
+            {
+                // The image this compressed table stands for (what astropy calls a CompImageHDU).
+                var img = tiles.ImageCards(cards);
+                hdus.Add(new FitsHdu
+                {
+                    Index = index,
+                    HeaderOffset = headerStart,
+                    DataOffset = pos,
+                    DataBytes = dataBytes,
+                    Cards = img,
+                    Bitpix = tiles.ZBitpix,
+                    Naxis = 2,
+                    Axes = new long[] { tiles.Width, tiles.Height },
+                    Bzero = tiles.IsFloat ? 0.0 : FitsCard.FindValue(img, "BZERO")?.AsDouble() ?? 0.0,
+                    Bscale = tiles.IsFloat ? 1.0 : FitsCard.FindValue(img, "BSCALE")?.AsDouble() ?? 1.0,
+                    IsCompressed = true,
+                    Tiles = tiles,
+                });
+                pos += (dataBytes + Block - 1) / Block * Block;
+                index++;
+                continue;
+            }
 
             hdus.Add(new FitsHdu
             {
@@ -357,8 +387,9 @@ public static class FitsFile
     {
         foreach (var h in hdus)
             if (h.IsImage2D) return h;
-        if (hdus.Any(h => h.IsCompressed))
-            throw new InvalidDataException($"{fileName} holds a tile-compressed image, which FITS Calibrator does not read.");
+        var unsupported = hdus.FirstOrDefault(h => h.IsCompressed && h.Tiles is { IsSupported: false });
+        if (unsupported is not null)
+            throw new InvalidDataException(unsupported.Tiles!.UnsupportedMessage(fileName));
         throw new InvalidDataException($"{fileName} has no 2-D image data.");
     }
 
@@ -366,6 +397,11 @@ public static class FitsFile
     /// <paramref name="dest"/> as physical values (BZERO + BSCALE·raw).</summary>
     public static void ReadRows(FileStream fs, FitsHdu hdu, int y0, int rows, Span<double> dest)
     {
+        if (hdu.Tiles is not null)
+        {
+            hdu.Tiles.ReadRows(fs, hdu, y0, rows, dest);
+            return;
+        }
         int w = hdu.Width;
         int bpp = Math.Abs(hdu.Bitpix) / 8;
         long count = (long)w * rows;
@@ -514,6 +550,8 @@ public static class FitsFile
         using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
             var hdus = ReadHdus(fs);
+            if (hdus.Any(h => h.IsCompressed))
+                throw new InvalidDataException($"{Path.GetFileName(path)} is a compressed (.fz) file; its header can't be edited in place.");
             cards = new List<string>(hdus[0].Cards);
             oldHeaderBytes = hdus[0].DataOffset;
         }

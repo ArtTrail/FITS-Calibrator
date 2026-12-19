@@ -117,7 +117,7 @@ public partial class MainWindow : Window
     internal async Task<string?> PickFileAsync(string title, string? start, bool fits)
     {
         var filters = new List<FilePickerFileType>();
-        if (fits) filters.Add(new("FITS files") { Patterns = ["*.fits", "*.fit", "*.fts"] });
+        if (fits) filters.Add(new("FITS files") { Patterns = ["*.fits", "*.fit", "*.fts", "*.fz"] });
         else if (OperatingSystem.IsWindows()) filters.Add(new("Programs") { Patterns = ["*.exe"] });
         filters.Add(new("All files") { Patterns = ["*"] });
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions

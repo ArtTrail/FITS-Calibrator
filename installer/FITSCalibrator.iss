@@ -18,7 +18,7 @@
 ; AppVersion.Version on every release, same as every other version-stamped location in this repo.
 
 #define MyAppName "FITS Calibrator"
-#define MyAppVersion "3.0.0"
+#define MyAppVersion "3.1.0"
 #define MyAppPublisher "Art Trail"
 #define MyAppURL "https://github.com/ArtTrail/FITS-Calibrator"
 #define MyAppExeName "FITSCalibrator.exe"
