@@ -645,6 +645,20 @@ public partial class ProcessingViewModel : ViewModelBase
         }
         if (batch && !CalEnabled && !PlateSolveEnabled)
             errors.Add("• Both Calibration and Platesolve are disabled — nothing to do.");
+        if (!CalEnabled && PlateSolveEnabled)
+        {
+            // Solving in place edits the header, which a compressed frame can't take.
+            var folders = UseNightPlan
+                ? EnabledPlanRows().Select(r => (r.DisplayName + ": ", r.InputDir.Trim(), r.OutputDir.Trim()))
+                : [("", InputDir.Trim(), OutputDir.Trim())];
+            foreach (var (label, inDir, outDir) in folders)
+            {
+                var fz = CalibrationPipeline.CompressedInputs(inDir, outDir);
+                if (fz.Count > 0)
+                    errors.Add($"• {label}Plate solving with Calibration off can't solve compressed (.fz) frames: {fz.Count} in {inDir} (e.g. {Path.GetFileName(fz[0])}). " +
+                               "Turn Calibration on (the calibrated copy is solved), or solve uncompressed copies.");
+            }
+        }
         if (!batch && ScheduleStopEnabled && ParseClock(ScheduleStopTime) is null)
             errors.Add($"• Schedule Stop time '{ScheduleStopTime}' is not valid.  Please use HH:MM in 24-hour format.");
         return errors;

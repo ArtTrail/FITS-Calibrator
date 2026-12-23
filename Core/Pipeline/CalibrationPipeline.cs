@@ -146,6 +146,20 @@ public sealed class CalibrationPipeline : IDisposable
         return FitsExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>The .fz frames the pipeline would pick up in an input folder (recursive, its own
+    /// Calibrated output folder excluded, as the pipeline does).</summary>
+    public static List<string> CompressedInputs(string inDir, string outDir)
+    {
+        if (inDir.Length == 0 || !Directory.Exists(inDir)) return [];
+        var calDir = outDir.Length > 0
+            ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(outDir, "Calibrated"))) + Path.DirectorySeparatorChar
+            : null;
+        return Directory.EnumerateFiles(inDir, "*.fz", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
+            .Where(f => IsFits(f) &&
+                        (calDir is null || !Path.GetFullPath(f).StartsWith(calDir, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     /// <summary>True for a .fz (tile-compressed) file name.</summary>
     public static bool IsFz(string path) => Path.GetExtension(path).Equals(".fz", StringComparison.OrdinalIgnoreCase);
 

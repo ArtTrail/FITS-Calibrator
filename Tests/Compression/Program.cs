@@ -121,6 +121,19 @@ var (_, psF) = await Run(new PipelineOptions { InputDir = dF, OutputDir = dF, Ca
                                                Solvers = new SolverSetup(SolverNames.Astap, SolverNames.None, @"C:\Program Files\astap\astap.exe", "", 0.5, false) });
 Check(psF == new Counters(0, 1, 1) && File.ReadAllBytes(fzIn).AsSpan().SequenceEqual(before), $"Calibration off + plate solve on a .fz: refused, file untouched ({psF})");
 
+// 7b. The Start check finds those .fz frames before the run (recursive; plain .fits and the
+//     folder's own Calibrated output are not counted)
+var dH = Fresh("cmp_precheck");
+Directory.CreateDirectory(Path.Combine(dH, "SI"));
+Directory.CreateDirectory(Path.Combine(dH, "Calibrated"));
+File.Copy(rice, Path.Combine(dH, "SI", "a.fits.fz"));
+File.Copy(raw, Path.Combine(dH, "b.fits"));
+File.Copy(rice, Path.Combine(dH, "Calibrated", "old_CAL.fits.fz"));
+var found = CalibrationPipeline.CompressedInputs(dH, dH);
+Check(found.Count == 1 && Path.GetFileName(found[0]) == "a.fits.fz", $"Start check: finds the .fz in a subfolder, skips plain .fits and Calibrated output ({found.Count})");
+Check(CalibrationPipeline.CompressedInputs(dH, Path.Combine(root, "elsewhere")).Count == 2, "Start check: output elsewhere → the input's Calibrated folder is just another subfolder");
+Check(CalibrationPipeline.CompressedInputs(Path.Combine(root, "missing"), dH).Count == 0, "Start check: missing input folder → nothing (Night plan waits for it)");
+
 // 8. Watcher picks up a .fits.fz written under a temporary name and renamed
 CalibrationPipeline.StabilityInterval = TimeSpan.FromSeconds(1);
 var dG = Fresh("cmp_watch");

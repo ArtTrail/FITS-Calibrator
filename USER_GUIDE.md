@@ -234,7 +234,7 @@ FITS Calibrator reads and writes **tile-compressed FITS**, the standard compress
 
 Both integer frames (straight from the camera) and floating-point frames (calibrated or masters, stored with rounding and dither) are read. The pixels are exactly the ones astropy reads from the same file. `HCOMPRESS_1` and `PLIO_1` are **not supported**: such a file is reported with a clear message and skipped. (HCOMPRESS was made for the Digitized Sky Survey and is rarely used today; PLIO is a format for pixel masks and can't hold a camera frame at all.)
 
-A compressed raw frame can't be plate-solved in place (Calibration off), because solving writes into its header. With Calibration on, the calibrated copy is solved as usual.
+A compressed raw frame can't be plate-solved in place (Calibration off), because solving writes into its header. If the Input Directory (or a Night plan input folder) already holds .fz frames, Start refuses with a message saying how many; a .fz that arrives later is skipped and the log says why. With Calibration on, the calibrated copy is solved as usual.
 
 **Writing compressed calibrated lights.** Below the Directories, **Compress calibrated lights** chooses how each calibrated light is saved:
 
