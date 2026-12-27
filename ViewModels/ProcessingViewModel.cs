@@ -213,8 +213,8 @@ public partial class ProcessingViewModel : ViewModelBase
         return new FzOptions { Type = type, QuantizeLevel = q, Dither = dither };
     }
 
-    // ── Night plan (Run tab): several folders in one run ─────────────────────────────────
-    /// <summary>Monitor, Process Existing Files and Check Masters use the Night plan's folders
+    // ── Batch (Run tab): several folders in one run ─────────────────────────────────
+    /// <summary>Monitor, Process Existing Files and Check Masters use the Batch's folders
     /// instead of the Data tab's Input/Output Directory.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(UseSingleFolder))] private bool _useNightPlan;
     public bool UseSingleFolder { get => !UseNightPlan; set => UseNightPlan = !value; }
@@ -609,11 +609,11 @@ public partial class ProcessingViewModel : ViewModelBase
         {
             var rows = EnabledPlanRows();
             if (rows.Count == 0)
-                errors.Add("• The Night plan has no ticked rows: add a row (Add Row) or tick one, or choose 'Data tab folders'.");
+                errors.Add("• The Batch has no ticked rows: add a row (Add Row) or tick one, or choose 'Data tab folders'.");
             foreach (var r in rows)
             {
-                if (r.InputDir.Trim().Length == 0) errors.Add($"• Night plan row '{r.DisplayName}': choose its input folder.");
-                if (r.OutputDir.Trim().Length == 0) errors.Add($"• Night plan row '{r.DisplayName}': choose its output folder.");
+                if (r.InputDir.Trim().Length == 0) errors.Add($"• Batch row '{r.DisplayName}': choose its input folder.");
+                if (r.OutputDir.Trim().Length == 0) errors.Add($"• Batch row '{r.DisplayName}': choose its output folder.");
             }
             // A folder that doesn't exist yet is fine: Monitor waits for it, Process Existing Files skips it.
         }
@@ -653,9 +653,9 @@ public partial class ProcessingViewModel : ViewModelBase
                 : [("", InputDir.Trim(), OutputDir.Trim())];
             foreach (var (label, inDir, outDir) in folders)
             {
-                var fz = CalibrationPipeline.CompressedInputs(inDir, outDir);
-                if (fz.Count > 0)
-                    errors.Add($"• {label}Plate solving with Calibration off can't solve compressed (.fz) frames: {fz.Count} in {inDir} (e.g. {Path.GetFileName(fz[0])}). " +
+                var fz = CalibrationPipeline.FirstCompressedInput(inDir, outDir);
+                if (fz is not null)
+                    errors.Add($"• {label}Plate solving with Calibration off can't solve compressed (.fz) frames, and {inDir} has some (e.g. {Path.GetFileName(fz)}). " +
                                "Turn Calibration on (the calibrated copy is solved), or solve uncompressed copies.");
             }
         }
@@ -694,7 +694,7 @@ public partial class ProcessingViewModel : ViewModelBase
         _log.Info(title);
         if (planRows is not null)
         {
-            _log.Info($"  Night plan  : {planRows.Count} folder{(planRows.Count == 1 ? "" : "s")}");
+            _log.Info($"  Batch       : {planRows.Count} folder{(planRows.Count == 1 ? "" : "s")}");
             foreach (var r in planRows)
                 _log.Info($"    [{r.DisplayName}] {r.InputDir.Trim()}  →  {r.OutputDir.Trim()}");
         }
@@ -983,7 +983,7 @@ public partial class ProcessingViewModel : ViewModelBase
         _batch = p;
         IsBatchRunning = true;
         SetStatus("⚙  Processing ...", BrushAccent);
-        LogRunHeader("Batch processing STARTED", o);
+        LogRunHeader("Process Existing Files STARTED", o);
         StartElapsedTimer();
 
         bool failed = false;
@@ -1000,7 +1000,7 @@ public partial class ProcessingViewModel : ViewModelBase
         StopElapsedTimer();
         if (failed) SetStatus("✗ Missing calibration master", BrushErr);
         else SetStatus(cancelled ? "● Idle (batch cancelled)" : "● Idle", BrushHint);
-        _log.Info(cancelled ? "Batch processing CANCELLED" : "Batch processing DONE");
+        _log.Info(cancelled ? "Process Existing Files CANCELLED" : "Process Existing Files DONE");
         _log.Info(new string('=', 60));
     }
 
@@ -1013,15 +1013,15 @@ public partial class ProcessingViewModel : ViewModelBase
         var errors = new List<string>();
         if (UseNightPlan)
         {
-            if (EnabledPlanRows().Count == 0) errors.Add("• The Night plan has no ticked rows.");
+            if (EnabledPlanRows().Count == 0) errors.Add("• The Batch has no ticked rows.");
             else if (!EnabledPlanRows().Any(r => Directory.Exists(r.InputDir.Trim())))
-                errors.Add("• None of the Night plan's input folders exist yet.");
+                errors.Add("• None of the Batch's input folders exist yet.");
         }
         else if (InputDir.Trim().Length == 0 || !Directory.Exists(InputDir.Trim()))
             errors.Add("• The Input Directory is not set or doesn't exist.");
         if (!CalEnabled) errors.Add("• Calibration is off on the Data tab, so there are no masters to check.");
         else errors.AddRange(Validate(batch: true).Where(e => !e.Contains("Output Directory") && !e.Contains("Input Directory")
-                                                            && !e.Contains("Night plan") && !e.Contains("output folder")));
+                                                            && !e.Contains("Batch") && !e.Contains("output folder")));
         if (errors.Count > 0)
         {
             if (ShowErrorFunc is not null)

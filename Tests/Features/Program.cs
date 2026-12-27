@@ -238,7 +238,7 @@ string fakeBias = CopyWith(dark1, work, "fake_bias.fits", c => { FitsFile.SetRea
     Check(pa.SequenceEqual(pb), "filter folders: calibrated pixels identical with the option on or off");
 }
 
-// ── Night plan: several folders, one set of masters ────────────────────────────
+// ── Batch: several folders, one set of masters ────────────────────────────
 {
     var saveInterval = CalibrationPipeline.StabilityInterval;
     CalibrationPipeline.StabilityInterval = TimeSpan.FromMilliseconds(200);
@@ -251,44 +251,44 @@ string fakeBias = CopyWith(dark1, work, "fake_bias.fits", c => { FitsFile.SetRea
     var capture = new CaptureLog(log);
     var hubO = new PipelineOptions { InputDir = inA, OutputDir = outA, CalEnabled = true, UseMasterFiles = true, DarkPath = dark180, FlatPath = flatV };
     using var hub = new CalibrationPipeline(hubO, capture);
-    Check(hub.BuildMasters(), "night plan: masters loaded once by the hub");
+    Check(hub.BuildMasters(), "batch: masters loaded once by the hub");
     var a = hub.ForFolder(inA, outA, new PrefixedLog(capture, "Target A"));
     var b = hub.ForFolder(inB, outB, new PrefixedLog(capture, "Target B"));
     string? bStopped = null; b.StopRequested += s => bStopped = s;
     Directory.CreateDirectory(outA); Directory.CreateDirectory(outB);
     a.StartWatching(); b.StartWatching();
     await Task.WhenAll(a.ScanExistingAsync(), b.ScanExistingAsync());
-    Check(File.Exists(Path.Combine(outA, "Calibrated", "a1_CAL.fits")), "night plan: row A calibrated into its own output folder");
-    Check(bStopped is not null && b.IsCancelled && !Directory.Exists(Path.Combine(outB, "Calibrated")), "night plan: row B (R lights, V flat) stops alone, nothing written");
-    Check(!a.IsCancelled && !hub.IsCancelled, "night plan: row A and the hub keep going after B stops");
-    Check(capture.Lines.Any(l => l.StartsWith("[Target B] Header check") && l.Contains("other rows carry on")), "night plan: B's mismatch logged as [Target B] … the other rows carry on");
-    Check(capture.Lines.Any(l => l.StartsWith("[Target A] ") && l.Contains("a1_CAL.fits")), "night plan: A's lines start with [Target A]");
+    Check(File.Exists(Path.Combine(outA, "Calibrated", "a1_CAL.fits")), "batch: row A calibrated into its own output folder");
+    Check(bStopped is not null && b.IsCancelled && !Directory.Exists(Path.Combine(outB, "Calibrated")), "batch: row B (R lights, V flat) stops alone, nothing written");
+    Check(!a.IsCancelled && !hub.IsCancelled, "batch: row A and the hub keep going after B stops");
+    Check(capture.Lines.Any(l => l.StartsWith("[Target B] Header check") && l.Contains("other rows carry on")), "batch: B's mismatch logged as [Target B] … the other rows carry on");
+    Check(capture.Lines.Any(l => l.StartsWith("[Target A] ") && l.Contains("a1_CAL.fits")), "batch: A's lines start with [Target A]");
     // Pixels identical to a plain single-folder run with the same masters.
     var single = CalibrationEngine.CalibrateLight(Path.Combine(inA, "a1.fits"), null, MasterFrame.Load(dark180), MasterFrame.Load(flatV));
     var pxA = FitsFile.ReadImageDouble(Path.Combine(outA, "Calibrated", "a1_CAL.fits"), out _);
     bool same = true; for (int i = 0; i < pxA.Length; i++) if ((float)pxA[i] != single.Pixels[i]) { same = false; break; }
-    Check(same, "night plan: row A's pixels identical to a single-folder calibration");
+    Check(same, "batch: row A's pixels identical to a single-folder calibration");
     // A new frame landing in A while watching is processed.
     CopyWith(light0, inA, "a2.fits");
     for (int i = 0; i < 100 && !File.Exists(Path.Combine(outA, "Calibrated", "a2_CAL.fits")); i++) await Task.Delay(200);
-    Check(File.Exists(Path.Combine(outA, "Calibrated", "a2_CAL.fits")), "night plan: a frame landing in row A while watching is calibrated");
+    Check(File.Exists(Path.Combine(outA, "Calibrated", "a2_CAL.fits")), "batch: a frame landing in row A while watching is calibrated");
     // Row C's folder doesn't exist yet: it waits, then watches once it appears.
     var c = hub.ForFolder(inC, outC, new PrefixedLog(capture, "Target C"));
     Directory.CreateDirectory(outC);
     var wait = c.WaitForInputFolderAsync(TimeSpan.FromMilliseconds(100));
     await Task.Delay(500);
-    Check(!wait.IsCompleted, "night plan: row C waits while its folder doesn't exist");
+    Check(!wait.IsCompleted, "batch: row C waits while its folder doesn't exist");
     Directory.CreateDirectory(inC);
-    Check(await wait, "night plan: row C's wait ends when the folder appears");
+    Check(await wait, "batch: row C's wait ends when the folder appears");
     c.StartWatching(); await c.ScanExistingAsync();
     CopyWith(light0, inC, "c1.fits");
     for (int i = 0; i < 100 && !File.Exists(Path.Combine(outC, "Calibrated", "c1_CAL.fits")); i++) await Task.Delay(200);
-    Check(File.Exists(Path.Combine(outC, "Calibrated", "c1_CAL.fits")), "night plan: a frame in row C's new folder is calibrated");
+    Check(File.Exists(Path.Combine(outC, "Calibrated", "c1_CAL.fits")), "batch: a frame in row C's new folder is calibrated");
     // Cancelling a waiting row ends its wait.
     var d = hub.ForFolder(Path.Combine(plan, "never"), Path.Combine(plan, "never_out"), capture);
     var dw = d.WaitForInputFolderAsync(TimeSpan.FromMilliseconds(100));
     d.Cancel();
-    Check(!await dw, "night plan: Stop ends a row's wait for its folder");
+    Check(!await dw, "batch: Stop ends a row's wait for its folder");
     a.Dispose(); b.Dispose(); c.Dispose(); d.Dispose();
     CalibrationPipeline.StabilityInterval = saveInterval;
 }

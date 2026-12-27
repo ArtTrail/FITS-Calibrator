@@ -18,7 +18,7 @@ A typical night:
 
 1. On the **Data** tab, choose the folder your light frames arrive in, switch Calibration on and point it at your master dark and flat (and bias, if you use one).
 2. In **Tools → Settings → Plate Solvers**, find ASTAP and/or StarFix (Auto-detect). On the **Plate Solve** tab, choose the primary solver (and a fallback, if you have both) and check that the status lines show ✓.
-3. On the **Run** tab, click **Start Monitoring**, or set **Schedule Start** and **Schedule Stop** and leave it. For a night with several targets, choose **Night plan** on the Run tab and add a row for each target's folder (Section 6).
+3. On the **Run** tab, click **Start Monitoring**, or set **Schedule Start** and **Schedule Stop** and leave it. For a night with several targets, choose **Batch** on the Run tab and add a row for each target's folder (Section 6).
 
 Each frame is calibrated into `Output Directory\Calibrated\<frame>_CAL.fits` (or `Calibrated\<filter>\<frame>_CAL.fits` with a folder for each filter ticked), and that file is then plate-solved in place, so its header carries the WCS solution. With Calibration off, the original frame is plate-solved in place instead.
 
@@ -202,7 +202,7 @@ The menus:
 - **Tools → Settings → General** — whether to check for updates at startup, and where FITS Calibrator keeps its files.
 - **Tools → Test Dark Scaling** — checks whether your camera's darks scale well (Section 9).
 - **Tools → Diagnostics** — the session log (see section 9).
-- **Help** — Quick Start, this User Guide, Save User Guide as PDF, Revision History, Check for Updates, Previous Versions, Submit Feedback and About.
+- **Help** — Quick Start, this User Guide, Save User Guide as PDF, Revision History, Check for Updates, Previous Versions, Support, Submit Feedback and About.
 
 **Help on screen.** Hover over a button, box or option to see what it does. A small **[?]** beside a section heading opens a short explanation of that section: Directories, Calibration, Dark and flat libraries and dark scaling, Plate Solve, Monitor, Process Existing Files, Build a Master Frame, Combine (Median or Mean, on the Master Frames tab and for Raw frame folders), the flats' subtraction box, Quality Check, and Test Dark Scaling.
 
@@ -224,7 +224,7 @@ Every choice you make is saved when you start a run, when you close the window, 
 
 FITS Calibrator reads and writes **tile-compressed FITS**, the standard compressed form of FITS made by CFITSIO and fpack, and by NINA when its FITS compression is turned on. The file is a normal FITS file whose image is stored in small compressed pieces (one image row each), usually named `.fits.fz`. Astropy and other software built on CFITSIO open it directly, and so does VariLab 2.0.
 
-**Reading.** Lights, darks, flats, bias frames and masters can all be `.fz` files, on the Data tab, the Master Frames tab, the QC tab and in a Night plan; the folder watcher picks up new `.fz` frames as well. Three compression types are read:
+**Reading.** Lights, darks, flats, bias frames and masters can all be `.fz` files, on the Data tab, the Master Frames tab, the QC tab and in a Batch; the folder watcher picks up new `.fz` frames as well. Three compression types are read:
 
 | Type | What it is | NINA's name |
 |---|---|---|
@@ -234,7 +234,7 @@ FITS Calibrator reads and writes **tile-compressed FITS**, the standard compress
 
 Both integer frames (straight from the camera) and floating-point frames (calibrated or masters, stored with rounding and dither) are read. The pixels are exactly the ones astropy reads from the same file. `HCOMPRESS_1` and `PLIO_1` are **not supported**: such a file is reported with a clear message and skipped. (HCOMPRESS was made for the Digitized Sky Survey and is rarely used today; PLIO is a format for pixel masks and can't hold a camera frame at all.)
 
-A compressed raw frame can't be plate-solved in place (Calibration off), because solving writes into its header. If the Input Directory (or a Night plan input folder) already holds .fz frames, Start refuses with a message saying how many; a .fz that arrives later is skipped and the log says why. With Calibration on, the calibrated copy is solved as usual.
+A compressed raw frame can't be plate-solved in place (Calibration off), because solving writes into its header. If the Input Directory (or a Batch input folder) already holds .fz frames, Start refuses with a message naming one of them; a .fz that arrives later is skipped and the log says why. With Calibration on, the calibrated copy is solved as usual.
 
 **Writing compressed calibrated lights.** Below the Directories, **Compress calibrated lights** chooses how each calibrated light is saved:
 
@@ -251,7 +251,9 @@ A calibrated frame is floating point, and its lowest bits hold nothing but noise
 
 With GZIP_1 or GZIP_2 you can tick **Lossless (no rounding)** to keep every pixel exactly (about 1.2× smaller). RICE_1 can't store floating-point pixels without rounding.
 
-**Safety.** The calibrated frame is written uncompressed first and plate-solved, then compressed to `<frame>_CAL.fits.fz`. The compressed file is read back and checked pixel by pixel: every pixel within half a rounding step (exactly equal when lossless), every NaN still NaN, and every 0 still 0 with SUBTRACTIVE_DITHER_2. Only then is the uncompressed `_CAL.fits` deleted. If anything fails, the uncompressed file stays and the log says why. The log line for each frame gives the type, the sizes before and after, and how much smaller the file is. Masters are always saved uncompressed.
+**Safety.** The calibrated frame is written uncompressed first and plate-solved, then compressed to `<frame>_CAL.fits.fz`. The compressed file is read back and checked pixel by pixel: every pixel within half a rounding step (exactly equal when lossless), every NaN still NaN, and every 0 still 0 with SUBTRACTIVE_DITHER_2. A rounded file can't hold an infinite value, which a calibrated light has wherever the master flat is 0 (a dead pixel): such pixels are saved as blank (NaN), and the log says how many. Lossless GZIP keeps them as they are. Only then is the uncompressed `_CAL.fits` deleted. If anything fails, the uncompressed file stays and the log says why. The log line for each frame gives the type, the sizes before and after, and how much smaller the file is. Masters are always saved uncompressed.
+
+**Two frames with the same name.** `light.fits` and `light.fits.fz` (or `light.fz`, or two frames with the same name in different subfolders, or in two Batch rows that share an output folder) would both be saved as `light_CAL`. In one run the first is calibrated and the second is not, with a log line naming both. The second is not plate-solved either, so its raw file is left unchanged. Rename or move one of them.
 
 **Before archiving with rounding:** check it once on your own data. Calibrate one night both ways, run the same photometry (VariLab, for example) on the plain and the compressed frames, and compare the magnitudes star by star: the differences should be far below the magnitude errors.
 
@@ -379,31 +381,31 @@ The blind search comes last because it is slow and only needed when the header p
 
 ## 6. Run Tab
 
-### Folders: Data tab folders or a Night plan
+### Folders: Data tab folders or a Batch
 
 **Folders** at the top of the tab chooses which folders a run uses:
 
 - **Data tab folders** — the Input and Output Directory on the Data tab: one folder of lights, one `Calibrated` folder.
-- **Night plan (several folders)** — a list of folders, for a night with several targets. Each row is one target:
+- **Batch (several folders)** — a list of folders, for a night with several targets. Each row is one target:
   - the tick box: ticked rows are part of the run; untick a row to leave it out tonight without deleting it;
   - **Name** — used only in the log, where every line from that folder starts with `[Name]`. Left blank, the target's name is taken from the folder: `W:\NINA Acquisitions\NGC 7790\2026-12-11\LIGHT` gives `NGC 7790` (shown greyed in the box);
   - the folder of lights (subfolders included), and where its `Calibrated` folder goes. The output follows the input until you choose a different folder;
   - **▲ ▼** move the row (Process Existing Files goes from the top), **Remove** deletes it. **Add Row** adds one.
 
-![Run tab with a Night plan of four targets, after Process Existing Files](Docs/images/run_nightplan.png)
+![Run tab with a Batch of four targets](Docs/images/run_batch.png)
 
 Everything else comes from the Data and Plate Solve tabs and is used for every row: the masters, dark scaling, the flat library, a folder for each filter, and plate solving. The masters are loaded once. With **scaled darks** and a **flat library**, each target's exposures and filters are matched frame by frame, so one setup covers the whole night.
 
-With a Night plan:
+With a Batch:
 
-- **Start Monitoring** watches every ticked row at once and processes each frame as it lands, one frame at a time. A folder that doesn't exist yet is waited for (it is looked for every 15 seconds), so you can start before NINA creates it; its row shows ⏳ until then. **Schedule Start** and **Schedule Stop** apply to the whole plan.
+- **Start Monitoring** watches every ticked row at once and processes each frame as it lands, one frame at a time. A folder that doesn't exist yet is waited for (it is looked for every 15 seconds), so you can start before NINA creates it; its row shows ⏳ until then. **Schedule Start** and **Schedule Stop** apply to the whole Batch.
 - Each folder's lights are checked against the masters when its first frames arrive. If they don't match (a filter with no flat, say), **that folder alone stops**: its row turns red and the problem is in Errors & Warnings. The other rows carry on.
 - **Process Existing Files** goes through the ticked rows one after another. A folder that doesn't exist is skipped. If a folder's lights don't match the masters, the window names the folder, and **Cancel** skips only that folder.
 - **Check Masters** checks every row's lights against the masters.
 - Each row shows what it is doing and how many frames it has calibrated and solved; the counters under the buttons are the totals of all rows.
 - The rows are saved, so the next night you only change what's different (the date folder, for one).
 
-While the Night plan is chosen, the Data tab says so above its Input and Output Directory, which a run then doesn't use.
+While the Batch is chosen, the Data tab says so above its Input and Output Directory, which a run then doesn't use.
 
 ### Monitor
 
@@ -419,7 +421,7 @@ While the Night plan is chosen, the Data tab says so above its Input and Output 
 
 **Check Masters** runs the header check on its own: it loads (or, with Raw frame folders, builds) the masters and compares them with every light in the Input Directory. Nothing is calibrated or written. The notes (which dark and flat each setup gets) are in the Activity Log, any problems in Errors & Warnings, and the status line gives the result: **✓ Masters match the lights**, or the number of problems. Use it before a long run, after changing masters, or to check a new night's lights.
 
-Before either kind of run starts, the settings are checked, and anything missing is listed: the Input Directory must exist, the Output Directory must be set (with a Night plan: at least one row ticked, each ticked row with an input and an output folder), each chosen plate solver must be found when Plate Solve is on, at least one master must be set when Calibration is on, dark scaling needs a dark and a master bias, Dark flats (when ticked) needs a dark-flat file or folder, at least one of Calibration and Plate Solve must be on, and the Schedule Stop time must be a valid time.
+Before either kind of run starts, the settings are checked, and anything missing is listed: the Input Directory must exist, the Output Directory must be set (with a Batch: at least one row ticked, each ticked row with an input and an output folder), each chosen plate solver must be found when Plate Solve is on, at least one master must be set when Calibration is on, dark scaling needs a dark and a master bias, Dark flats (when ticked) needs a dark-flat file or folder, at least one of Calibration and Plate Solve must be on, and the Schedule Stop time must be a valid time.
 
 ### Status
 
@@ -574,6 +576,8 @@ Scaling works when the scaled error is well under 1 ADU everywhere, including th
 
 ![Tools → Diagnostics: the session log, with [UI] lines for each action](Docs/images/diagnostics.png)
 
+**Help → Support** — how to get help: the support email address (**Copy** it and paste it into your own email app), and a **Submit Feedback** button for suspected bugs and feature ideas.
+
 **Help → Submit Feedback** — sends a bug report or feature request to the project's GitHub page (it is publicly visible). Choose the **Type**, add an optional one-line **Summary**, describe the problem or idea in **Description**, and give a **Contact email** (both required). If you add your **GitHub username**, you are @mentioned on the issue, so GitHub tells you when it is updated or closed. The version and operating system are added for you. Then save the session log (Tools → Diagnostics → Save Log) and email it, so the problem can be investigated.
 
 **Help → Check for Updates / Previous Versions** — FITS Calibrator checks GitHub for a newer version. An installed copy can update itself (Update Now); a copy from a zip or dmg downloads the new zip or dmg for you to replace.
@@ -592,6 +596,8 @@ Scaling works when the scaled error is well under 1 ADU everywhere, including th
 - **"has no dark-flat subtracted".** The master flat has no `DFLATSUB` record. Tick Dark flats with a matching dark-flat, or rebuild the flat on the Master Frames tab (Section 7).
 - **Is this master any good?** Open it on the QC tab (Section 8): ✓ means nothing looks wrong; each ⚠ says what to look at. To see what changed between an old and a new flat, compare them there.
 - **Where does Browse open?** Each Browse button opens in its own field's place: the folder of the path in that field, or, if the field is empty, the folder that same Browse was last used in. It never opens in the folder another field last used. The first time, it opens in Documents.
+- **"Not calibrated: … would be written as …, which … was already calibrated to in this run."** Two input frames have the same name apart from `.fz` (or sit in different subfolders), so they would share one output file. Rename or move one of them and process it again.
+- **"… infinite pixels (usually where the master flat is 0) stored as blank (NaN)"** The master flat has pixels that are exactly 0, so the calibrated light is infinite there. Those pixels are blank in the compressed file. Check the flat on the QC tab.
 - **"Compression failed … The uncompressed calibrated file was kept."** The compressed copy could not be written or did not read back exactly as expected (the reason follows). Nothing was lost: the `_CAL.fits` is still there.
 - **"… is compressed with HCOMPRESS_1 (or PLIO_1), which FITS Calibrator does not read".** Save the frames with RICE, GZIP1 or GZIP2 instead (in NINA's file settings), or uncompress them with funpack.
 - **Coming from 2.x.** File → Import 2.x Settings. Version 3.0 keeps its settings in `%AppData%\FITSCalibrator`, not beside the program, and writes the log there too.
@@ -604,7 +610,7 @@ Version 3.0 does in C# exactly what version 2.x did through Python's ccdproc, as
 
 ### Reading frames
 
-A light frame is read from the first header-and-data unit that holds a two-dimensional image, so frames whose image is in an extension work too. Integer data is scaled with `BZERO` and `BSCALE` (a 16-bit unsigned camera frame is stored with `BZERO = 32768`). The light frame is converted to 32-bit floating point before calibration. A tile-compressed (`.fz`) image is decompressed following the FITS Tile Compression Convention as CFITSIO implements it (RICE_1, GZIP_1 and GZIP_2, any tile size; quantized floats restored with `ZSCALE`, `ZZERO` and the subtractive-dither sequence; `ZBLANK` pixels become NaN). Its header is the image header the compressed table stands for: the table's own keywords (`ZIMAGE`, `ZCMPTYPE`, `TFORMn` and so on) are left out, and `BITPIX`/`NAXISn` come from `ZBITPIX`/`ZNAXISn`.
+A light frame is read from the first header-and-data unit that holds a two-dimensional image, so frames whose image is in an extension work too. Integer data is scaled with `BZERO` and `BSCALE` (a 16-bit unsigned camera frame is stored with `BZERO = 32768`). The light frame is converted to 32-bit floating point before calibration. A tile-compressed (`.fz`) image is decompressed following the FITS Tile Compression Convention as CFITSIO implements it (RICE_1, GZIP_1 and GZIP_2, any tile size; quantized floats restored with `ZSCALE`, `ZZERO` and the subtractive-dither sequence; `ZBLANK` pixels become NaN). A compressed cube (more than one image plane) is refused, as an uncompressed one is. Its header is the image header the compressed table stands for: the table's own keywords (`ZIMAGE`, `ZCMPTYPE`, `TFORMn` and so on) are left out, and `BITPIX`/`NAXISn` come from `ZBITPIX`/`ZNAXISn`.
 
 ### Combining a master (raw frame folders and the Master Frames tab)
 
@@ -641,7 +647,7 @@ FLATCOR = 'ccd=<CCDData>, flat=<CCDData>'
 
 (only the lines for the corrections that were applied). With a dark library, dark scaling or the flat library, the masters used are also recorded: `DARKFILE` (with `DARKEXP`, `DARKSCAL` and `BIASFILE` when scaled) and `FLATFILE`. The file is written to a temporary name first and renamed when complete, so a half-written `_CAL.fits` never appears.
 
-With **Compress calibrated lights** on, the plate-solved `_CAL.fits` is then rewritten as `_CAL.fits.fz`: an empty primary header and a `BINTABLE` extension holding the image, one tile per row (`ZTILE1` = width, `ZTILE2` = 1), with every card of the `_CAL.fits` header kept in order. Floating-point pixels are quantized as CFITSIO's `fits_quantize_float` does: the row's noise is the smallest of CFITSIO's three MAD-based estimates (from 2nd-, 3rd- and 5th-order differences of pixels two apart), the step is noise ÷ level (`ZSCALE`), the zero point is the row minimum rounded to a whole number of steps (`ZZERO`), and the dither uses CFITSIO's random sequence with `ZDITHER0` taken from the file name, so a re-run writes the same file. NaN pixels are stored as `ZBLANK` (−2147483647). A row with no measurable noise is given a step of 10⁻⁷ of its value, so it is kept practically exactly.
+With **Compress calibrated lights** on, the plate-solved `_CAL.fits` is then rewritten as `_CAL.fits.fz`: an empty primary header and a `BINTABLE` extension holding the image, one tile per row (`ZTILE1` = width, `ZTILE2` = 1), with every card of the `_CAL.fits` header kept in order. Floating-point pixels are quantized as CFITSIO's `fits_quantize_float` does: the row's noise is the smallest of CFITSIO's three MAD-based estimates (from 2nd-, 3rd- and 5th-order differences of pixels two apart), the step is noise ÷ level (`ZSCALE`), the zero point is the row minimum rounded to a whole number of steps (`ZZERO`), and the dither uses CFITSIO's random sequence with `ZDITHER0` taken from the file name, so a re-run writes the same file. NaN pixels are stored as `ZBLANK` (−2147483647), and so are ±Infinity pixels, which CFITSIO's quantizer doesn't handle (they would make the row's range, and so its step, infinite). A row with no measurable noise is given a step of 10⁻⁷ of its value, so it is kept practically exactly.
 
 ### Plate solving
 

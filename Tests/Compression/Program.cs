@@ -1,8 +1,11 @@
 // Issues #30/#31 test: .fz input through the whole pipeline, compressed output, master building from
 // .fz frames, the plate-solve guard and the folder watcher. Masters are read-only; everything written
 // goes into scratch.
-// Usage: Compression <scratchDir>   — scratchDir holds raw.fits (an ASI183 SI light) and astropy-made
-// raw_RICE_1.fits.fz + raw_GZIP_2.fits.fz of the same frame.
+// Usage: Compression <scratchDir>   — scratchDir holds raw.fits (an ASI183 SI light, 43 s) and the
+// astropy-made fixtures from make_fixtures.py (run it first: python make_fixtures.py <scratchDir>
+// [--nina <a NINA .fits.fz light>]).
+// Env: FC_SI_FLAT = an SI master flat (default: the 11/30 one in Calibration Frames\Current);
+//      FC_PYTHON = a python with astropy: the RICE_1 output is then also decoded by astropy (CFITSIO).
 using FitsCalibrator.Core.Calibration;
 using FitsCalibrator.Core.Fits;
 using FitsCalibrator.Core.Pipeline;
@@ -12,7 +15,7 @@ var log = new ConsoleLog();
 string cur = @"C:\Users\Art\Documents\Astro Processing\Calibration Frames\Current";
 string bias = Path.Combine(cur, "Master Bias 1x1 Gain 0", "master_bias_2026-12-09_Dark_-10.0_0.00_0_1x1.fits");
 string dark = Path.Combine(cur, "Master Dark_Scaled 1x1 Gain 0 Mean", "master_dark_2026-11-21_Dark_-10.0_360.00_0_1x1.fits");
-string flat = Path.Combine(cur, "Master Flats with DarkFlats cal", "master_flat_2026-11-30_SI_-10.0_3.75_0_1x1.fits");
+string flat = Environment.GetEnvironmentVariable("FC_SI_FLAT") ?? Path.Combine(cur, "Master Flats with DarkFlats cal", "master_flat_2026-11-30_SI_-10.0_3.75_0_1x1.fits");
 string raw = Path.Combine(root, "raw.fits"), rice = Path.Combine(root, "raw_RICE_1.fits.fz"), gz2 = Path.Combine(root, "raw_GZIP_2.fits.fz");
 int fails = 0;
 void Check(bool ok, string what) { Console.WriteLine((ok ? "PASS  " : "FAIL  ") + what); if (!ok) fails++; }
@@ -92,6 +95,21 @@ if (File.Exists(outFz))
     Check(hz.Cards.Where(c => !c.StartsWith("SIMPLE") && !c.StartsWith("BITPIX") && !c.StartsWith("NAXIS")).SequenceEqual(
           refHdu.Cards.Where(c => !c.StartsWith("SIMPLE") && !c.StartsWith("BITPIX") && !c.StartsWith("NAXIS"))),
           "compressed header: every card of the uncompressed _CAL kept, in order");
+
+    // 3b. The same file decoded by astropy (CFITSIO's code), not by FITS Calibrator's own reader: a
+    //     mistake shared by our writer and reader (dither sequence, zero point) shows only here.
+    var py = Environment.GetEnvironmentVariable("FC_PYTHON");
+    if (string.IsNullOrEmpty(py)) Console.WriteLine("SKIP  RICE_1 output decoded by astropy (set FC_PYTHON)");
+    else
+    {
+        var dec = Path.Combine(dC, "astropy_decoded.fits");
+        var psi = new System.Diagnostics.ProcessStartInfo(py) { UseShellExecute = false };
+        foreach (var a in new[] { Path.Combine(AppContext.BaseDirectory, "make_fixtures.py"), "decode", outFz, dec }) psi.ArgumentList.Add(a);
+        using (var pr = System.Diagnostics.Process.Start(psi)!) pr.WaitForExit();
+        var ap = File.Exists(dec) ? FitsFile.ReadImageDouble(dec, out _) : [];
+        bool same = ap.Length == px.Length && ap.AsSpan().SequenceEqual(px);
+        Check(same, "RICE_1 output: astropy (CFITSIO) decodes exactly the pixels FITS Calibrator reads back");
+    }
 }
 
 // 4. Lossless GZIP_2 output: decodes to exactly the reference
@@ -117,9 +135,12 @@ var dF = Fresh("cmp_solve");
 var fzIn = Path.Combine(dF, "light.fits.fz");
 File.Copy(rice, fzIn);
 var before = File.ReadAllBytes(fzIn);
+log.Clear();
 var (_, psF) = await Run(new PipelineOptions { InputDir = dF, OutputDir = dF, CalEnabled = false, PlateSolveEnabled = true,
                                                Solvers = new SolverSetup(SolverNames.Astap, SolverNames.None, @"C:\Program Files\astap\astap.exe", "", 0.5, false) });
-Check(psF == new Counters(0, 1, 1) && File.ReadAllBytes(fzIn).AsSpan().SequenceEqual(before), $"Calibration off + plate solve on a .fz: refused, file untouched ({psF})");
+Check(psF == new Counters(0, 1, 1) && File.ReadAllBytes(fzIn).AsSpan().SequenceEqual(before), $"Calibration off + plate solve on a .fz: counted failed, file untouched ({psF})");
+// ASTAP also fails on a .fz, so the counts alone can't tell a refusal from a failed solve.
+Check(log.Has("Not plate-solved: light.fits.fz is compressed") && !log.Has("Platesolve FAILED"), "… refused before any solver was started");
 
 // 7b. The Start check finds those .fz frames before the run (recursive; plain .fits and the
 //     folder's own Calibrated output are not counted)
@@ -129,10 +150,12 @@ Directory.CreateDirectory(Path.Combine(dH, "Calibrated"));
 File.Copy(rice, Path.Combine(dH, "SI", "a.fits.fz"));
 File.Copy(raw, Path.Combine(dH, "b.fits"));
 File.Copy(rice, Path.Combine(dH, "Calibrated", "old_CAL.fits.fz"));
-var found = CalibrationPipeline.CompressedInputs(dH, dH);
-Check(found.Count == 1 && Path.GetFileName(found[0]) == "a.fits.fz", $"Start check: finds the .fz in a subfolder, skips plain .fits and Calibrated output ({found.Count})");
-Check(CalibrationPipeline.CompressedInputs(dH, Path.Combine(root, "elsewhere")).Count == 2, "Start check: output elsewhere → the input's Calibrated folder is just another subfolder");
-Check(CalibrationPipeline.CompressedInputs(Path.Combine(root, "missing"), dH).Count == 0, "Start check: missing input folder → nothing (Night plan waits for it)");
+var found = CalibrationPipeline.FirstCompressedInput(dH, dH);
+Check(Path.GetFileName(found) == "a.fits.fz", $"Start check: finds the .fz in a subfolder, skips plain .fits and Calibrated output ({found})");
+File.Delete(Path.Combine(dH, "SI", "a.fits.fz"));
+Check(CalibrationPipeline.FirstCompressedInput(dH, dH) is null, "Start check: only the folder's own Calibrated output is .fz → nothing");
+Check(Path.GetFileName(CalibrationPipeline.FirstCompressedInput(dH, Path.Combine(root, "elsewhere"))) == "old_CAL.fits.fz", "Start check: output elsewhere → the input's Calibrated folder is just another subfolder");
+Check(CalibrationPipeline.FirstCompressedInput(Path.Combine(root, "missing"), dH) is null, "Start check: missing input folder → nothing (Batch waits for it)");
 
 // 8. Watcher picks up a .fits.fz written under a temporary name and renamed
 CalibrationPipeline.StabilityInterval = TimeSpan.FromSeconds(1);
@@ -152,11 +175,122 @@ using (var p = new CalibrationPipeline(Opt(dG) with { OutputCompression = new Fz
 
 // 9. Unsupported compression gets a clear message
 var hc = Path.Combine(root, "raw_HCOMPRESS_1.fits.fz");
-if (File.Exists(hc))
+if (!File.Exists(hc)) Console.WriteLine("SKIP  HCOMPRESS_1 refusal (run make_fixtures.py)");
+else
 {
     string msg = "";
     try { FitsFile.ReadImageDouble(hc, out _); } catch (Exception ex) { msg = ex.Message; }
     Check(msg.Contains("HCOMPRESS_1") && msg.Contains("does not read"), "HCOMPRESS_1 → clear 'not supported' message");
+}
+
+// 10. ±Infinity pixels (a master flat with a 0 pixel) don't stop compression: stored as blank
+{
+    var img = refPx.Select(v => (float)v).ToArray();
+    img[5] = float.PositiveInfinity; img[5496 * 1000 + 17] = float.NegativeInfinity; img[9] = float.NaN;
+    var dI = Fresh("cmp_inf");
+    var f = Path.Combine(dI, "inf.fits.fz");
+    string err = "";
+    FzWriter.Result? r = null;
+    try { r = FzWriter.Write(f, refHdu.Cards, img, refHdu.Width, refHdu.Height, new FzOptions { Type = FzType.Rice1, QuantizeLevel = 16, Dither = FzDither.SubtractiveDither2 }); }
+    catch (Exception ex) { err = ex.Message; }
+    Check(r is { InfinitePixels: 2 }, $"RICE_1 with 2 infinite pixels: written, 2 counted {err}");
+    if (r is not null)
+    {
+        var back = FitsFile.ReadImageDouble(f, out _);
+        double maxD = 0;
+        for (int i = 0; i < img.Length; i++) if (float.IsFinite(img[i])) maxD = Math.Max(maxD, Math.Abs(back[i] - img[i]));
+        Check(double.IsNaN(back[5]) && double.IsNaN(back[5496 * 1000 + 17]) && double.IsNaN(back[9]) && maxD < 10,
+              $"… infinite and NaN pixels read back blank, the rest of those rows still quantized normally (max |Δ| {maxD:0.000})");
+    }
+    var fl = Path.Combine(dI, "inf_lossless.fits.fz");
+    FzWriter.Write(fl, refHdu.Cards, img, refHdu.Width, refHdu.Height, new FzOptions { Type = FzType.Gzip2, QuantizeLevel = 0 });
+    var bl = FitsFile.ReadImageDouble(fl, out _);
+    Check(double.IsPositiveInfinity(bl[5]) && double.IsNegativeInfinity(bl[5496 * 1000 + 17]), "lossless GZIP_2 keeps ±Infinity as it is");
+}
+
+// 11. A compressed cube is refused, as an uncompressed one is (not read as its first plane)
+{
+    string msg = "";
+    try { FitsFile.ReadImageDouble(Path.Combine(root, "cube_RICE_1.fits.fz"), out _); } catch (Exception ex) { msg = ex.Message; }
+    Check(msg.Contains("no 2-D image data"), $"3-plane .fz cube refused: {msg}");
+}
+
+// 12. x.fits and x.fits.fz in one folder: the second is refused, not written over the first
+{
+    var dK = Fresh("cmp_twins");
+    File.Copy(raw, Path.Combine(dK, "light.fits"));
+    File.Copy(gz2, Path.Combine(dK, "light.fits.fz"));
+    log.Clear();
+    var (cK, _) = await Run(Opt(dK));
+    Check(cK == new Counters(1, 1, 2) && log.Has("Not calibrated: light.fits.fz would be written as light_CAL.fits, which light.fits was already calibrated to"),
+          $"light.fits + light.fits.fz: the second refused by name ({cK})");
+}
+
+// 12b. Two Batch rows writing to one output folder, a frame of the same name in each: the second refused
+{
+    var dP = Fresh("cmp_plan");
+    string inA = Directory.CreateDirectory(Path.Combine(dP, "A")).FullName, inB = Directory.CreateDirectory(Path.Combine(dP, "B")).FullName;
+    string outP = Path.Combine(dP, "out");
+    File.Copy(raw, Path.Combine(inA, "light.fits"));
+    File.Copy(raw, Path.Combine(inB, "light.fits"));
+    log.Clear();
+    using var hub = new CalibrationPipeline(Opt(inA) with { OutputDir = outP }, log);
+    hub.BuildMasters();
+    using var a = hub.ForFolder(inA, outP, log);
+    using var b = hub.ForFolder(inB, Path.Combine(dP, ".", "out").Replace('\\', '/') + "/", log);   // the same folder, spelled differently
+    await a.ScanExistingAsync();
+    await b.ScanExistingAsync();
+    Check(log.Has("Not calibrated: light.fits would be written as light_CAL.fits, which light.fits was already calibrated to"),
+          "Batch: two rows, one output folder (spelled two ways), same frame name → the second row's frame refused");
+}
+
+// 12d. With plate solving on, the refused frame is not solved in place: its raw file stays as it was
+{
+    var dS = Fresh("cmp_clashsolve");
+    string inA = Directory.CreateDirectory(Path.Combine(dS, "A")).FullName, inB = Directory.CreateDirectory(Path.Combine(dS, "B")).FullName;
+    string outS = Path.Combine(dS, "out");
+    File.Copy(raw, Path.Combine(inA, "light.fits"));
+    File.Copy(raw, Path.Combine(inB, "light.fits"));
+    var hashBefore = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(inB, "light.fits"))));
+    log.Clear();
+    var o = Opt(inA) with { OutputDir = outS, PlateSolveEnabled = true,
+        Solvers = new SolverSetup(SolverNames.Astap, SolverNames.None, @"C:\Program Files\astap\astap.exe", "", 0.5, false) };
+    using var hub = new CalibrationPipeline(o, log);
+    hub.BuildMasters();
+    using var a = hub.ForFolder(inA, outS, log);
+    using var b = hub.ForFolder(inB, outS, log);
+    await a.ScanExistingAsync();
+    await b.ScanExistingAsync();
+    var hashAfter = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(inB, "light.fits"))));
+    Check(hashBefore == hashAfter && log.Has("Not plate-solved: light.fits was not calibrated"),
+          $"name clash with solving on: raw frame not solved, file unchanged (unchanged={hashBefore == hashAfter})");
+}
+
+// 12c. A write that fails doesn't keep the name: the next frame of that name gets the real write error, not "already calibrated"
+{
+    var dW = Fresh("cmp_writefail");
+    File.Copy(raw, Path.Combine(dW, "light.fits"));
+    File.Copy(gz2, Path.Combine(dW, "light.fits.fz"));
+    Directory.CreateDirectory(Path.Combine(dW, "Calibrated", "light_CAL.fits"));     // a folder where the file should go
+    log.Clear();
+    var (cW, _) = await Run(Opt(dW));
+    Check(cW.Failed == 2 && !log.Has("already calibrated to") && log.Has("Cannot write calibrated file"),
+          $"failed write: the name is freed, the second frame reports its own write error ({cW})");
+}
+
+// 13. Decoding checked against astropy (CFITSIO): a dithered float file astropy wrote, and a real NINA file
+{
+    var a = FitsFile.ReadImageDouble(Path.Combine(root, "float_RICE_1_d2.fits.fz"), out _);
+    var b = FitsFile.ReadImageDouble(Path.Combine(root, "float_RICE_1_d2_decoded.fits"), out _);
+    Check(a.AsSpan().SequenceEqual(b), "astropy-written RICE_1 SUBTRACTIVE_DITHER_2 float file: decoded exactly as astropy decodes it");
+    var nina = Path.Combine(root, "nina.fits.fz");
+    if (!File.Exists(nina)) Console.WriteLine("SKIP  real NINA .fz (make_fixtures.py --nina <file>)");
+    else
+    {
+        var n1 = FitsFile.ReadImageDouble(nina, out var nh);
+        var n2 = FitsFile.ReadImageDouble(Path.Combine(root, "nina_decoded.fits"), out _);
+        Check(n1.AsSpan().SequenceEqual(n2), $"real NINA {nh.Tiles?.CmpType} light: decoded exactly as astropy decodes it");
+    }
 }
 
 Console.WriteLine(fails == 0 ? "ALL PASS" : $"{fails} FAILED");
@@ -164,5 +298,8 @@ return fails;
 
 class ConsoleLog : IActivityLog
 {
-    public void Log(LogLevel level, string m) { lock (this) Console.WriteLine($"   {level.Tag(),-8} {m}"); }
+    private readonly List<string> _lines = new();
+    public void Log(LogLevel level, string m) { lock (this) { _lines.Add(m); Console.WriteLine($"   {level.Tag(),-8} {m}"); } }
+    public void Clear() { lock (this) _lines.Clear(); }
+    public bool Has(string part) { lock (this) return _lines.Any(l => l.Contains(part)); }
 }

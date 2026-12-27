@@ -18,7 +18,7 @@ Python. Its calibration reproduces version 2.x (Python/ccdproc) exactly; see the
   wizard picks and checks the masters step by step and fills in the Data tab.
 - **Dark and flat libraries:** each light gets the master dark for its exposure and the master flat for its filter, so a
   whole multi-filter night calibrates in one run. Optionally, calibrated lights go into a folder for each filter.
-- **Night plan:** watch or process several target folders in one run, each with its own output folder. A folder whose lights
+- **Batch:** watch or process several target folders in one run, each with its own output folder. A folder whose lights
   don't match the masters stops on its own while the others carry on.
 - **Header check before anything is written:** exposure, gain, offset, binning, temperature, filter and size of the masters
   are compared with the lights. **Check Masters** runs the check on its own.
@@ -34,9 +34,9 @@ Python. Its calibration reproduces version 2.x (Python/ccdproc) exactly; see the
 
 ## Screenshots
 
-**Night plan:** several targets in one run.
+**Batch:** several targets in one run.
 
-![Night plan](Docs/images/run_nightplan.png)
+![Batch](Docs/images/run_batch.png)
 
 **Data tab:** directories, masters (each with a status line) and calibration options.
 
@@ -94,9 +94,9 @@ dotnet publish FITSCalibrator.csproj -c Release -r win-x64 --self-contained true
 
 The tests in `Tests/` are console programs (`dotnet run`):
 
-- `Validation` compares the calibration engine with reference outputs from version 2.2.3.
+- `Validation` compares the calibration engine with reference outputs from version 2.2.3, byte for byte. Run `Validation <data folder> <output folder>`. The data folder holds `inputs/` (3 raw lights, a master dark and flat, raw flats in `rawflats_R/`) and `ref/`, which `Tests/Validation/make_ref.py` makes by running the 2.2.3 Python source on those inputs.
 - `Pipeline` runs the batch, missing-master and folder-watch paths end to end.
-- `Features` covers the libraries, scaled darks, filter folders and the Night plan.
+- `Features` covers the libraries, scaled darks, filter folders and the Batch.
 - `Compression` covers .fz input through the pipeline, compressed output, master building from .fz frames and the folder watcher.
 
 ## Version history

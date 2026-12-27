@@ -579,6 +579,23 @@ public partial class MainWindow : Window
         await win.ShowDialog(this);
     }
 
+    private void OnSupportClick(object? sender, RoutedEventArgs e)
+    {
+        var view = new SupportView();
+        var win = new Window
+        {
+            Title                 = "Support",
+            Width                 = 500,
+            SizeToContent         = SizeToContent.Height,
+            MinWidth              = 360,
+            CanResize             = true,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content               = view,
+        };
+        view.OpenFeedback = () => { win.Close(); OnBugReportClick(null, new RoutedEventArgs()); };
+        win.Show(this);
+    }
+
     private void OnBugReportClick(object? sender, RoutedEventArgs e)
     {
         Window? win = null;

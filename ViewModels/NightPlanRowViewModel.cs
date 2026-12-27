@@ -10,7 +10,7 @@ using FitsCalibrator.Services;
 
 namespace FitsCalibrator.ViewModels;
 
-/// <summary>One row of the Run tab's Night plan: a folder of lights to watch (or process once) and
+/// <summary>One row of the Run tab's Batch: a folder of lights to watch (or process once) and
 /// where its Calibrated folder goes. The masters, plate solving and every other setting come from
 /// the Data and Plate Solve tabs and are shared by all rows.</summary>
 public partial class NightPlanRowViewModel : ObservableObject
@@ -84,7 +84,7 @@ public partial class NightPlanRowViewModel : ObservableObject
     private async Task BrowseInput()
     {
         if (_owner.PickFolderFunc is null) return;
-        var d = await _owner.PickFolderFunc("Night plan: choose a folder of lights", Directory.Exists(InputDir) ? InputDir : null);
+        var d = await _owner.PickFolderFunc("Batch: choose a folder of lights", Directory.Exists(InputDir) ? InputDir : null);
         if (d is null) return;
         var old = InputDir;
         InputDir = d;
@@ -96,7 +96,7 @@ public partial class NightPlanRowViewModel : ObservableObject
     private async Task BrowseOutput()
     {
         if (_owner.PickFolderFunc is null) return;
-        var d = await _owner.PickFolderFunc("Night plan: choose where the Calibrated folder goes", Directory.Exists(OutputDir) ? OutputDir : null);
+        var d = await _owner.PickFolderFunc("Batch: choose where the Calibrated folder goes", Directory.Exists(OutputDir) ? OutputDir : null);
         if (d is not null) OutputDir = d;
     }
 

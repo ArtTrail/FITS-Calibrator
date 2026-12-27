@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\Core\**\*.cs" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="make_fixtures.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

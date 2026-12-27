@@ -150,7 +150,7 @@ public class AppConfig
     public bool CompressLossless { get; set; }
     /// <summary>"SUBTRACTIVE_DITHER_2" (default), "SUBTRACTIVE_DITHER_1" or "NO_DITHER".</summary>
     public string QuantizeDither { get; set; } = "SUBTRACTIVE_DITHER_2";
-    /// <summary>Run tab: Monitor and Process Existing Files use the Night plan's folders instead of
+    /// <summary>Run tab: Monitor and Process Existing Files use the Batch's folders instead of
     /// the Data tab's Input/Output Directory.</summary>
     public bool UseNightPlan { get; set; }
     public System.Collections.Generic.List<NightPlanRow> NightPlan { get; set; } = new();
@@ -201,7 +201,7 @@ public class AppConfig
     public System.Collections.Generic.Dictionary<string, string> BrowseDirs { get; set; } = new();
 }
 
-/// <summary>One row of the Run tab's Night plan: a folder of lights and where its Calibrated folder goes.</summary>
+/// <summary>One row of the Run tab's Batch: a folder of lights and where its Calibrated folder goes.</summary>
 public class NightPlanRow
 {
     public bool Enabled { get; set; } = true;

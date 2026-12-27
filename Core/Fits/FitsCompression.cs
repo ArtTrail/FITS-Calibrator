@@ -76,6 +76,10 @@ public sealed class TileCompression
     private byte[]? _table;
     private readonly object _gate = new();
 
+    /// <summary>ZNAXIS = 2, or more axes that are all 1 long. A cube (ZNAXIS3 &gt; 1) is not a 2-D
+    /// image: reading only its first plane would calibrate the wrong pixels without a word.</summary>
+    public bool Is2D { get; private init; }
+
     public bool IsSupported => CmpType is "RICE_1" or "RICE_ONE" or "GZIP_1" or "GZIP_2";
     public bool IsFloat => ZBitpix < 0;
     /// <summary>Quantized floats carry ZSCALE/ZZERO (a column or a keyword) — that, not ZQUANTIZ, is
@@ -100,8 +104,12 @@ public sealed class TileCompression
         int zbitpix = I("ZBITPIX", 0);
         int width = I("ZNAXIS1", 0), height = I("ZNAXIS", 0) >= 2 ? I("ZNAXIS2", 1) : 1;
         string cmp = (FitsCard.FindValue(cards, "ZCMPTYPE")?.AsString() ?? "").Trim().ToUpperInvariant();
+        int znaxis = I("ZNAXIS", 0);
+        bool is2D = znaxis >= 2;
+        for (int k = 3; k <= znaxis; k++) if (I($"ZNAXIS{k}", 0) != 1) is2D = false;
         var t = new TileCompression
         {
+            Is2D = is2D,
             CmpType = cmp,
             ZBitpix = zbitpix,
             Width = width,
@@ -500,7 +508,9 @@ internal static class FzRandom
 /// background noise (the smallest of CFITSIO's 2nd/3rd/5th-order MAD estimates) ÷ q.</summary>
 public static class FzWriter
 {
-    public sealed record Result(long Bytes, double MaxError, double MaxStepRatio);
+    /// <summary><paramref name="InfinitePixels"/>: ±Infinity pixels, which a quantized file can't
+    /// hold; they are stored as blank (ZBLANK) and read back as NaN.</summary>
+    public sealed record Result(long Bytes, double MaxError, double MaxStepRatio, int InfinitePixels = 0);
 
     private const int NullValue = -2147483647;     // CFITSIO NULL_VALUE (ZBLANK) for NaN pixels
     private const int ZeroValue = -2147483646;     // SUBTRACTIVE_DITHER_2: exact 0.0
@@ -635,10 +645,10 @@ public static class FzWriter
                 if (pad > 0) fs.Write(new byte[pad]);
             }
 
-            var (maxErr, maxRatio) = Verify(tmp, src, width, height, quant, zscale, opt);
+            var (maxErr, maxRatio, inf) = Verify(tmp, src, width, height, quant, zscale, opt);
             long size = new FileInfo(tmp).Length;
             File.Move(tmp, path, overwrite: true);
-            return new Result(size, maxErr, maxRatio);
+            return new Result(size, maxErr, maxRatio, inf);
         }
         catch
         {
@@ -649,7 +659,7 @@ public static class FzWriter
 
     /// <summary>Reads the written file back and checks every pixel: within half a quantization step
     /// (exact for lossless), NaNs still NaN, and (DITHER_2) exact zeros still exactly zero.</summary>
-    private static (double MaxErr, double MaxRatio) Verify(string file, float[] src, int width, int height,
+    private static (double MaxErr, double MaxRatio, int Infinite) Verify(string file, float[] src, int width, int height,
                                                            bool quant, double[] zscale, FzOptions opt)
     {
         double[] back;
@@ -659,6 +669,7 @@ public static class FzWriter
         if (hdu.Width != width || hdu.Height != height)
             throw new InvalidDataException($"the compressed file reads back as {hdu.Width}×{hdu.Height}, not {width}×{height}");
         double maxErr = 0, maxRatio = 0;
+        int infinite = 0;
         for (int y = 0; y < height; y++)
         {
             double step = quant ? zscale[y] : 0;
@@ -670,6 +681,13 @@ public static class FzWriter
                 if (float.IsNaN(a))
                 {
                     if (!double.IsNaN(b)) throw new InvalidDataException($"pixel ({x + 1},{y + 1}) was NaN and reads back as {b}");
+                    continue;
+                }
+                if (quant && float.IsInfinity(a))
+                {
+                    // Quantized tiles store ±Infinity as blank, like NaN (see Quantize).
+                    if (!double.IsNaN(b)) throw new InvalidDataException($"pixel ({x + 1},{y + 1}) was {a} and reads back as {b}, not blank");
+                    infinite++;
                     continue;
                 }
                 if (double.IsNaN(b)) throw new InvalidDataException($"pixel ({x + 1},{y + 1}) was {a} and reads back as NaN");
@@ -689,7 +707,7 @@ public static class FzWriter
                 if (step > 0 && err / step > maxRatio) maxRatio = err / step;
             }
         }
-        return (maxErr, maxRatio);
+        return (maxErr, maxRatio, infinite);
     }
 
     private static string Str(string key, string value, string comment) => FitsCard.String(key, value, comment).First();
@@ -754,7 +772,10 @@ public static class FzWriter
         for (int i = 0; i < n; i++)
         {
             float v = f[i];
-            if (float.IsNaN(v)) outp[i] = NullValue;
+            // CFITSIO's fits_quantize_float only blanks NaN (the null value); ±Infinity would make the
+            // tile's range and step infinite. A calibrated light gets ±Infinity where the master flat
+            // is 0 (a dead pixel), so those are blanked too: one such pixel must not stop the frame.
+            if (!float.IsFinite(v)) outp[i] = NullValue;
             else if (dither2 && v == 0f) outp[i] = ZeroValue;
             else if (dither) outp[i] = Nint(((double)v - zeropt) / delta + rv[next] - 0.5);
             else outp[i] = Nint(((double)v - zeropt) / delta);
@@ -784,7 +805,7 @@ public static class FzWriter
         var good = new float[f.Length];
         foreach (var v in f)
         {
-            if (float.IsNaN(v)) continue;
+            if (!float.IsFinite(v)) continue;     // NaN and ±Infinity are blanked by Quantize
             good[ngood++] = v;
             if (v < minv) minv = v;
             if (v > maxv) maxv = v;

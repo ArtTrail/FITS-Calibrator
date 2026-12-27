@@ -26,7 +26,7 @@
 
             <TextBlock Classes="h2" Text="Step 3 — Run  (Run tab)" Margin="0,0,0,6"/>
             <TextBlock TextWrapping="Wrap" Margin="16,0,0,0"
-                       Text="For frames you already have, click Start under Process Existing Files. For a night in progress, click Start Monitoring: it does the frames already there, then each new one as it lands. Schedule Start and Schedule Stop (HH:MM) run it unattended. Several targets in one night? Choose Night plan at the top of the Run tab and add a row for each target's folder."/>
+                       Text="For frames you already have, click Start under Process Existing Files. For a night in progress, click Start Monitoring: it does the frames already there, then each new one as it lands. Schedule Start and Schedule Stop (HH:MM) run it unattended. Several targets in one night? Choose Batch at the top of the Run tab and add a row for each target's folder."/>
             <TextBlock TextWrapping="Wrap" Margin="16,4,0,12" Classes="hint"
                        Text="Watch the Calibrated and Platesolved counters, and the Errors &amp; Warnings panel. If a master you ticked is missing, nothing is processed and the panel names the file."/>
 

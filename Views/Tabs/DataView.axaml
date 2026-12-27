@@ -22,7 +22,7 @@
                        Text="Input Directory: the folder your capture program saves light frames to (subfolders are included). Output Directory: calibrated frames go into a Calibrated folder inside it (with a subfolder for each filter if you tick the box below), named &lt;frame&gt;_CAL.fits. It follows the Input Directory until you choose a different one."/>
 
             <TextBlock TextWrapping="Wrap" Foreground="{StaticResource BrushWarn}" IsVisible="{Binding UseNightPlan}"
-                       Text="The Run tab is set to Night plan: runs use its folders, not these two. Everything else on this tab (masters, a folder for each filter) is used for every Night plan folder."/>
+                       Text="The Run tab is set to Batch: runs use its folders, not these two. Everything else on this tab (masters, a folder for each filter) is used for every Batch folder."/>
             <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" IsEnabled="{Binding SettingsEditable}">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Input Directory:" VerticalAlignment="Center" Margin="0,0,7,6"/>
                 <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding InputDir}" Margin="0,0,8,6" ToolTip.Tip="{Binding InputDir}"

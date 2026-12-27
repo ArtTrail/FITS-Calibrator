@@ -10,7 +10,7 @@ public interface IActivityLog
     void Log(LogLevel level, string message);
 }
 
-/// <summary>Night plan: puts "[row name] " in front of every line one row's pipeline logs.</summary>
+/// <summary>Batch: puts "[row name] " in front of every line one row's pipeline logs.</summary>
 public sealed class PrefixedLog : IActivityLog
 {
     private readonly IActivityLog _inner;

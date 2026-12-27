@@ -65,13 +65,20 @@ public sealed class CalibrationPipeline : IDisposable
     private readonly PipelineOptions _o;
     private readonly IActivityLog _log;
     private readonly CancellationTokenSource _cts = new();
-    /// <summary>One frame at a time. Night-plan rows share their hub's, so several folders never
+    /// <summary>One frame at a time. Batch rows share their hub's, so several folders never
     /// calibrate or solve at once.</summary>
     private readonly SemaphoreSlim _processing;
     private bool _isPlanRow;
     private readonly object _countGate = new();
     private FileSystemWatcher? _watcher;
     private readonly HashSet<string> _seen = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    /// <summary>Calibrated output path → the input written to it in this run (see CalibrateFile).
+    /// Batch rows share their hub's, since two rows may write to one output folder. Locked on itself.</summary>
+    // Case-insensitive except on Linux: Windows and macOS (APFS by default) treat Light_CAL.fits and
+    // light_CAL.fits as one file. Chosen by OS, not by volume: on a case-sensitive Mac volume two frames
+    // differing only in case are refused (safe, nothing overwritten); on a case-insensitive drive under
+    // Linux such a pair is not caught.
+    private Dictionary<string, string> _outputs = new(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
 
     private MasterFrame? _dark, _flat, _bias;
     private DarkChooser? _darks;
@@ -100,7 +107,7 @@ public sealed class CalibrationPipeline : IDisposable
         _processing = processing;
     }
 
-    /// <summary>Night plan: a pipeline for another input/output folder that uses the masters this one
+    /// <summary>Batch: a pipeline for another input/output folder that uses the masters this one
     /// has already loaded (<see cref="BuildMasters"/> first) and takes turns with it and every other
     /// row, one frame at a time. Its header check, counters and cancellation are its own: a row
     /// whose lights don't match the masters stops alone.</summary>
@@ -108,7 +115,7 @@ public sealed class CalibrationPipeline : IDisposable
     {
         var c = new CalibrationPipeline(_o with { InputDir = inputDir, OutputDir = outputDir }, log, _processing)
         {
-            _dark = _dark, _flat = _flat, _bias = _bias, _darks = _darks, _flats = _flats, _isPlanRow = true,
+            _dark = _dark, _flat = _flat, _bias = _bias, _darks = _darks, _flats = _flats, _isPlanRow = true, _outputs = _outputs,
         };
         c._rawProblems.AddRange(_rawProblems);
         return c;
@@ -116,7 +123,7 @@ public sealed class CalibrationPipeline : IDisposable
 
     public string InputDir => _o.InputDir;
 
-    /// <summary>Night plan: waits (checking every <paramref name="poll"/>) until the input folder
+    /// <summary>Batch: waits (checking every <paramref name="poll"/>) until the input folder
     /// exists. Returns false if the run was cancelled first.</summary>
     public async Task<bool> WaitForInputFolderAsync(TimeSpan poll)
     {
@@ -146,18 +153,27 @@ public sealed class CalibrationPipeline : IDisposable
         return FitsExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>The .fz frames the pipeline would pick up in an input folder (recursive, its own
-    /// Calibrated output folder excluded, as the pipeline does).</summary>
-    public static List<string> CompressedInputs(string inDir, string outDir)
+    /// <summary>The first .fz frame the pipeline would pick up in an input folder (recursive, its own
+    /// Calibrated output folder excluded, as the pipeline does), or null when there is none. Stops at
+    /// the first one, so a big folder isn't listed in full when Start is pressed. A folder that can't
+    /// be read (a network share that dropped) also gives null: the check is a convenience, and every
+    /// .fz frame is still refused when it comes to be solved (<see cref="ProcessAsync"/>).</summary>
+    public static string? FirstCompressedInput(string inDir, string outDir)
     {
-        if (inDir.Length == 0 || !Directory.Exists(inDir)) return [];
-        var calDir = outDir.Length > 0
-            ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(outDir, "Calibrated"))) + Path.DirectorySeparatorChar
-            : null;
-        return Directory.EnumerateFiles(inDir, "*.fz", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
-            .Where(f => IsFits(f) &&
-                        (calDir is null || !Path.GetFullPath(f).StartsWith(calDir, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
-            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        try
+        {
+            if (inDir.Length == 0 || !Directory.Exists(inDir)) return null;
+            var calDir = outDir.Length > 0
+                ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(outDir, "Calibrated"))) + Path.DirectorySeparatorChar
+                : null;
+            return Directory.EnumerateFiles(inDir, "*.fz", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
+                .FirstOrDefault(f => IsFits(f) &&
+                                     (calDir is null || !Path.GetFullPath(f).StartsWith(calDir, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     /// <summary>True for a .fz (tile-compressed) file name.</summary>
@@ -620,9 +636,10 @@ public sealed class CalibrationPipeline : IDisposable
             }
 
             string? calPath = null;
+            bool nameClash = false;
             if (_o.CalEnabled)
             {
-                calPath = await Task.Run(() => CalibrateFile(path));
+                calPath = await Task.Run(() => CalibrateFile(path, out nameClash));
                 lock (_countGate) { if (calPath is not null) _calDone++; else _calFailed++; }
                 RaiseCounters();
             }
@@ -633,7 +650,13 @@ public sealed class CalibrationPipeline : IDisposable
             {
                 var src = calPath ?? path;
                 bool ok;
-                if (calPath is null && IsFz(path))
+                if (nameClash)
+                {
+                    // Refused for its output name: leave the raw frame exactly as it is.
+                    _log.Error($"Not plate-solved: {Path.GetFileName(path)} was not calibrated (see above), and its raw file is left unchanged.");
+                    ok = false;
+                }
+                else if (calPath is null && IsFz(path))
                 {
                     // Solving in place edits the header, which a compressed raw frame can't take.
                     _log.Error($"Not plate-solved: {Path.GetFileName(path)} is compressed (.fz). Turn Calibration on (the calibrated copy is solved), or solve an uncompressed copy.");
@@ -671,6 +694,8 @@ public sealed class CalibrationPipeline : IDisposable
             double ratio = r.Bytes > 0 ? (double)before / r.Bytes : 0;
             _log.Success($"Compressed → {Path.GetFileName(fzPath)} ({fz.Describe()}): {before / 1048576.0:0.0} → {r.Bytes / 1048576.0:0.0} MB, {ratio:0.0}× smaller; verified" +
                          (fz.Lossless ? " (lossless)." : $" (largest change {r.MaxStepRatio:0.00} of a rounding step)."));
+            if (r.InfinitePixels > 0)
+                _log.Warn($"{Path.GetFileName(fzPath)}: {r.InfinitePixels} infinite pixel{(r.InfinitePixels == 1 ? "" : "s")} (usually where the master flat is 0) stored as blank (NaN): a quantized file can't hold infinity.");
         }
         catch (Exception ex)
         {
@@ -681,8 +706,9 @@ public sealed class CalibrationPipeline : IDisposable
 
     /// <summary>Calibrates one light frame into Output\Calibrated\[&lt;filter&gt;\]&lt;name&gt;_CAL.fits. Returns the
     /// output path, or null on failure (already logged).</summary>
-    private string? CalibrateFile(string path)
+    private string? CalibrateFile(string path, out bool nameClash)
     {
+        nameClash = false;
         float[] px; List<string> cards;
         try
         {
@@ -748,7 +774,28 @@ public sealed class CalibrationPipeline : IDisposable
             }
             Directory.CreateDirectory(outDir);
             var outPath = Path.Combine(outDir, outName);
-            FitsFile.WriteFloat32(outPath, cards, px);
+            // x.fits and x.fits.fz (or x.fz, or the same name in two subfolders) give the same output
+            // name: the second would overwrite the first. Within one run the second is refused.
+            string? owner;
+            // Keyed on the full path, so two Batch rows that spell one folder differently
+            // (D:/out, D:\out, D:\.\out) still meet. (A mapped drive and its UNC path still don't.)
+            var key = Path.GetFullPath(outPath);
+            lock (_outputs)
+            {
+                if (!_outputs.TryGetValue(key, out owner)) { _outputs[key] = path; owner = null; }
+            }
+            if (owner is not null)
+            {
+                _log.Error($"Not calibrated: {Path.GetFileName(path)} would be written as {shown}, which {Path.GetFileName(owner)} was already calibrated to in this run. Rename or move one of the two.");
+                nameClash = true;
+                return null;
+            }
+            try { FitsFile.WriteFloat32(outPath, cards, px); }
+            catch
+            {
+                lock (_outputs) _outputs.Remove(key);     // nothing was written: the name is free again
+                throw;
+            }
             _log.Success($"Calibrated → {shown}");
             return outPath;
         }

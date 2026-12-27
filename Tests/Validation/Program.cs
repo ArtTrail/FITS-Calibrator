@@ -1,22 +1,27 @@
 // Validation harness: reproduces the Python 2.2.3 reference scenarios with the C# engine and diffs
-// pixels (bit-for-bit, then max abs/rel) and header cards. Usage: Validation <refDir> <outDir>
+// pixels (bit-for-bit, then max abs/rel) and header cards. Usage: Validation <dataDir> <outDir>
+// <dataDir> is the permanent "Validation Data" folder: inputs/ (lights, master dark + flat, raw R
+// flats) and ref/ (2.2.3's outputs, made by make_ref.py in this folder). Nothing outside it is read.
 using System.Diagnostics;
 using FitsCalibrator.Core.Calibration;
 using FitsCalibrator.Core.Fits;
 
-string refDir = args[0], outDir = args[1];
-var lights = Directory.GetFiles(Environment.GetEnvironmentVariable("FC_LIGHTS_DIR") ?? @"W:\NINA Acquisitions\M 15\2026-12-08\LIGHT\V", "*.fits").OrderBy(f => f, StringComparer.Ordinal).Take(3).ToList();
-string darkP = @"C:\Users\Art\Documents\Astro Processing\Calibration Frames\Master Darks 1x1 Gain 0\master_dark_2026-11-17_Dark_-10.0_180.00_0_1x1.fits";
-// The 11/30 flats (uncorrected) are now zipped by the user: FC_OLD_FLATS names an unzipped copy.
-string flatP = Path.Combine(Environment.GetEnvironmentVariable("FC_OLD_FLATS") ?? @"C:\Users\Art\Documents\Astro Processing\Calibration Frames\Master Flats_1x1\11_30_2026", "master_flat_2026-11-30_V_-10.0_1.50_0_1x1.fits");
-string rawFlats = @"W:\NINA Acquisitions\FlatWizard\2026-11-21\FLAT\R";
+string dataDir = args[0], outDir = args[1];
+string inDir = Path.Combine(dataDir, "inputs"), refDir = Path.Combine(dataDir, "ref");
+var lights = Directory.GetFiles(Path.Combine(inDir, "lights"), "*.fits").OrderBy(f => f, StringComparer.Ordinal).Take(3).ToList();
+string darkP = Directory.GetFiles(inDir, "master_dark_*.fits").Single();
+string flatP = Directory.GetFiles(inDir, "master_flat_*.fits").Single();
+string rawFlats = Path.Combine(inDir, "rawflats_R");
+var expected = File.ReadAllLines(Path.Combine(refDir, "expected.txt")).Select(l => l.Split(' ', 2)).ToDictionary(a => a[0], a => a[1]);
+if (lights.Count != 3) { Console.WriteLine($"FAIL: expected 3 lights in {inDir}\\lights, found {lights.Count}"); return 1; }
 int fails = 0;
 
 var dark = MasterFrame.Load(darkP);
 var flat = MasterFrame.Load(flatP);
 flat.FlatNormed(out var fm);
 var fmHex = Convert.ToHexString(BitConverter.GetBytes((float)fm).Reverse().ToArray()).ToLowerInvariant();
-Console.WriteLine($"FLATMEAN {fm} {fmHex}  (python 4705edd8) {(fmHex == "4705edd8" ? "MATCH" : "DIFF")}");
+bool fmOk = fmHex == expected["FLATMEAN_HEX"]; if (!fmOk) fails++;
+Console.WriteLine($"FLATMEAN {fm} {fmHex}  (python {expected["FLATMEAN_HEX"]}) {(fmOk ? "MATCH" : "DIFF")}");
 
 void Run(string name, IEnumerable<string> ls, MasterFrame? b, MasterFrame? d, MasterFrame? f)
 {
@@ -67,7 +72,8 @@ var sw2 = Stopwatch.StartNew();
 var files = Directory.GetFiles(rawFlats).Where(f => f.EndsWith(".fits", StringComparison.OrdinalIgnoreCase)).OrderBy(f => f, StringComparer.Ordinal).ToList();
 var raw5 = CalibrationEngine.Combine(files, 5.0, Console.WriteLine, null, CancellationToken.None);
 raw5.FlatNormed(out var m2);
-Console.WriteLine($"Combine σ5 {sw2.ElapsedMilliseconds} ms  RAWFLATMEAN {m2:R} (python 32810.632238776154) masked={raw5.Mask is not null}");
+bool m2Ok = m2.ToString("R", System.Globalization.CultureInfo.InvariantCulture) == expected["RAWFLATMEAN"]; if (!m2Ok) fails++;
+Console.WriteLine($"Combine σ5 {sw2.ElapsedMilliseconds} ms  RAWFLATMEAN {m2:R} (python {expected["RAWFLATMEAN"]}) {(m2Ok ? "MATCH" : "DIFF")} masked={raw5.Mask is not null}");
 Run("B", lights.Take(1), null, dark, raw5);
 
 sw2.Restart();
@@ -78,4 +84,5 @@ CalibrationEngine.SaveMaster(raw3, Path.Combine(md, mName));
 Console.Write($"Combine σ3 {sw2.ElapsedMilliseconds} ms  {mName}  ");
 var refM = Path.Combine(refDir, "M", mName);
 if (File.Exists(refM)) Compare(refM, Path.Combine(md, mName)); else { Console.WriteLine("NAME MISMATCH vs " + string.Join(",", Directory.GetFiles(Path.Combine(refDir, "M")).Select(Path.GetFileName))); fails++; }
-Console.WriteLine(fails == 0 ? "ALL IDENTICAL" : $"{fails} not byte-identical");
+Console.WriteLine(fails == 0 ? "ALL IDENTICAL" : $"{fails} not identical");
+return fails == 0 ? 0 : 1;

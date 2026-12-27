@@ -9,7 +9,7 @@ using FitsCalibrator.Core.Pipeline;
 
 namespace FitsCalibrator.ViewModels;
 
-/// <summary>The Run tab's Night plan: Monitor, Process Existing Files and Check Masters over several
+/// <summary>The Run tab's Batch: Monitor, Process Existing Files and Check Masters over several
 /// folders. The masters are loaded once (by a "hub" pipeline that never watches anything); each row
 /// gets a pipeline of its own (<see cref="CalibrationPipeline.ForFolder"/>) that shares them and
 /// takes turns, one frame at a time. A row whose lights don't match the masters stops alone.</summary>
@@ -111,7 +111,7 @@ public partial class ProcessingViewModel
                 lock (_planRuns) anyLeft = _planRuns.Any(x => !x.P.IsCancelled);
                 if (anyLeft) { SetStatus(WatchingText(), BrushAccent); return; }
                 StopMonitorCore();
-                SetStatus("✗ Masters don't match the lights in any Night plan folder", BrushErr);
+                SetStatus("✗ Masters don't match the lights in any Batch folder", BrushErr);
             });
     }
 
@@ -127,7 +127,7 @@ public partial class ProcessingViewModel
         ResetPlanRows(rows, RowState.Queued);
         IsMonitoring = true;
         SetStatus($"● Watching {rows.Count} folder{(rows.Count == 1 ? "" : "s")}", BrushAccent);
-        LogRunHeader("Monitoring STARTED (Night plan)", o, rows);
+        LogRunHeader("Monitoring STARTED (Batch)", o, rows);
         StartElapsedTimer();
         if (ScheduleStopEnabled) { _lastStopText = null; _stopTarget = null; OnTick(); }
 
@@ -201,7 +201,7 @@ public partial class ProcessingViewModel
         ResetPlanRows(rows, RowState.Queued);
         IsBatchRunning = true;
         SetStatus("⚙  Processing ...", BrushAccent);
-        LogRunHeader("Batch processing STARTED (Night plan)", o, rows);
+        LogRunHeader("Process Existing Files STARTED (Batch)", o, rows);
         StartElapsedTimer();
 
         bool failed = false;
@@ -234,7 +234,7 @@ public partial class ProcessingViewModel
                     child.ConfirmMismatches = problems =>
                     {
                         var tcs = new TaskCompletionSource<bool>();
-                        var list = new List<string> { $"Night plan folder [{name}]: Cancel skips this folder; the others still run." };
+                        var list = new List<string> { $"Batch folder [{name}]: Cancel skips this folder; the others still run." };
                         list.AddRange(problems);
                         Dispatcher.UIThread.Post(async () => tcs.SetResult(await ConfirmMismatchesFunc(list)));
                         return tcs.Task;
@@ -258,7 +258,7 @@ public partial class ProcessingViewModel
         StopElapsedTimer();
         if (failed) SetStatus("✗ Missing calibration master", BrushErr);
         else SetStatus(cancelled ? "● Idle (batch cancelled)" : "● Idle", BrushHint);
-        _log.Info(cancelled ? "Batch processing CANCELLED" : "Batch processing DONE");
+        _log.Info(cancelled ? "Process Existing Files CANCELLED" : "Process Existing Files DONE");
         _log.Info(new string('=', 60));
     }
 
@@ -296,7 +296,7 @@ public partial class ProcessingViewModel
         IsBatchRunning = false;
         if (cancelled) SetStatus("● Idle (check cancelled)", BrushHint);
         else if (!mastersOk) SetStatus("✗ Missing calibration master", BrushErr);
-        else if (checkedRows == 0) SetStatus("⚠ No lights to check in the Night plan folders", BrushWarn);
+        else if (checkedRows == 0) SetStatus("⚠ No lights to check in the Batch folders", BrushWarn);
         else if (problems == 0) SetStatus($"✓ Masters match the lights in {checkedRows} folder{(checkedRows == 1 ? "" : "s")}", BrushOk);
         else SetStatus($"⚠ {problems} master problem{(problems == 1 ? "" : "s")} in {rowsWithProblems} folder{(rowsWithProblems == 1 ? "" : "s")} — see Errors & Warnings", BrushWarn);
         _log.Info(new string('=', 60));

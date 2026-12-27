@@ -40,7 +40,7 @@ public sealed class FitsHdu
     /// <summary>A plain (uncompressed) 2-D image with pixels — what astropy reports as
     /// <c>hdu.data.ndim == 2</c>.</summary>
     public bool IsImage2D => IsCompressed
-        ? Tiles is { IsSupported: true } && Naxis == 2 && Width > 0 && Height > 0
+        ? Tiles is { IsSupported: true, Is2D: true } && Naxis == 2 && Width > 0 && Height > 0
         : Naxis == 2 && Width > 0 && Height > 0 && Bitpix != 0
                              && (Index == 0 || string.Equals(GetString("XTENSION")?.Trim(), "IMAGE", StringComparison.OrdinalIgnoreCase));
 
