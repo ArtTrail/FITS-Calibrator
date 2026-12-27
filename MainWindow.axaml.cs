@@ -487,8 +487,8 @@ public partial class MainWindow : Window
         win.Show(this);
     }
 
-    /// <summary>Issue #49 — on the first launch after a version update, show the Revision History
-    /// once as a "What's New" popup (its newest version is at the top). Tracked per version via
+    /// <summary>Issue #49 — on the first launch after a version update, show a "What's New" popup
+    /// with this version's short list (WhatsNewData), once. Tracked per version via
     /// AppConfig.LastWhatsNewVersion so it shows exactly once per new version, and never on a
     /// brand-new install (nor on the first run of the version that introduced this — there's no
     /// prior version on record to compare against yet).</summary>
@@ -509,16 +509,11 @@ public partial class MainWindow : Window
         }
         if (!show) return;
 
-        // Show ONLY this version's entry (not the whole history) — same single source as the
-        // Revision History window (Services/RevisionHistoryData). If there's no entry for the
-        // current version, there's nothing new to announce.
-        var entry = System.Array.Find(RevisionHistoryData.All, e => e.Version == current);
-        if (entry is null) return;
-
-        var body = new StackPanel { Spacing = 8 };
-        body.Children.Add(new TextBlock { Text = $"What's New in FITS Calibrator v{current}", Classes = { "h2" } });
-        foreach (var bullet in entry.Bullets)
-            body.Children.Add(new TextBlock { Text = bullet, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        // The version's short list (Services/WhatsNewData): highlights first and emphasized, then
+        // brief other items; details stay in Help → Revision History. Falls back to the version's
+        // Rev History bullets if it has no short list; nothing to show if it has neither.
+        var body = WhatsNewContent.Build(current);
+        if (body is null) return;
 
         var ok = new Button
         {
@@ -533,10 +528,11 @@ public partial class MainWindow : Window
         var win = new Window
         {
             Title                 = $"What's New in FITS Calibrator v{current}",
-            Width                 = 720,
-            Height                = 560,
+            Width                 = 520,
+            SizeToContent         = SizeToContent.Height,
+            MaxHeight             = 700,
             MinWidth              = 400,
-            MinHeight             = 240,
+            CanResize             = true,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content               = DialogLayout(body, ok),
         };

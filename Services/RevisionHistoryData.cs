@@ -1,6 +1,6 @@
 namespace FitsCalibrator.Services;
 
-/// <summary>Single source of truth for the Revision History window AND the What's New popup —
+/// <summary>Single source of truth for the Revision History window (and the What's New popup's fallback when WhatsNewData has no entry) —
 /// edit entries here (newest first), not in the view. Each bullet begins with "• ".</summary>
 public sealed record RevisionEntry(string Version, string Date, string[] Bullets)
 {
@@ -11,7 +11,7 @@ public static class RevisionHistoryData
 {
     public static readonly RevisionEntry[] All =
     [
-        new("3.1.0", "2026-12-19",
+        new("3.1.0", "2026-12-27",
         [
             "• New (#30, #31): reads tile-compressed FITS (.fz, .fits.fz): RICE_1, GZIP_1 and GZIP_2, the types NINA writes as RICE, GZIP1 and GZIP2, for integer camera frames and rounded (quantized) floating-point frames. Lights, darks, flats, bias frames and masters can all be .fz, on every tab, in a Batch and in the folder watcher. Pixels are identical to what astropy reads. HCOMPRESS_1 and PLIO_1 are not supported and are reported with a clear message.",
             "• New (#30, #31): Compress calibrated lights on the Data tab. None (the default) keeps <frame>_CAL.fits. RICE_1 (NASA-preferred: HEASARC's recommended standard, fpack's default), GZIP_2 or GZIP_1 save <frame>_CAL.fits.fz instead: on an ASI183 frame RICE_1 is 77 → 16.8 MB, 4.6× smaller. Pixels are rounded to 1/16 of the background noise (the Rounding level), with SUBTRACTIVE_DITHER_2 dither so the rounding is unbiased and exact zeros stay zero; GZIP can also be lossless.",
@@ -24,6 +24,7 @@ public static class RevisionHistoryData
             "• Changed: the Run tab's Night plan is now called Batch. Your saved list of folders is kept.",
             "• New: Help → Support. A small window with the support email address, with a Copy button to paste it into your own email app, and a button that opens Submit Feedback for suspected bugs and feature ideas.",
             "• Changed: every window and message box has its buttons in the same place, at the bottom right, below a thin line. Settings windows end with Cancel then Save; information windows with a single Close or OK. When a window scrolls, its buttons stay visible below the scrolling area. The sub-windows use the main window's compact spacing, and each can be made smaller without cutting anything off. The message box for a Schedule Start time that has passed now also has a Cancel button.",
+            "• Changed: the first-launch \"What's New\" popup is now a short list: the version's highlights first and emphasized, then a few brief other items, with the details left to Help → Revision History. Before, it showed this version's full Revision History entries.",
             "• The User Guide has a new section, Compressed FITS (.fz), and four new references (Pence et al. 2009 and 2010, the FITS Tiled Image Compression Convention, HEASARC's fpack documentation).",
         ]),
         new("3.0.0", "2026-12-11",
