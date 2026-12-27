@@ -19,9 +19,13 @@ public static class WhatsNewData
     [
         new("3.1.0",
         [
+            "Batch: calibrate and plate-solve several targets in one run",
+            "QC tab: check any master: statistics, preview and a verdict",
+            "Scaled darks: one long master dark calibrates every exposure",
+            "Set Up Scaled Darks wizard: checks your masters, sets the Data tab",
+            "Master flats corrected with dark-flats, built on Master Frames",
             "Reads compressed .fz frames (RICE_1, GZIP_1, GZIP_2)",
-            "Can save calibrated lights compressed, as .fits.fz",
-            "Each compressed file is checked against the original",
+            "Saves calibrated lights compressed (.fits.fz), checked",
             "Help → Support: the support email, with a Copy button",
         ],
         [
