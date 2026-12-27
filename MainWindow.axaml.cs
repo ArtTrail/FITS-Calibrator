@@ -142,24 +142,18 @@ public partial class MainWindow : Window
     /// <summary>Error list dialog (Cannot Start / Cannot Build), left-aligned so the bullet list reads.</summary>
     internal async Task ShowErrorAsync(string title, string message)
     {
-        var ok = new Button { Content = "OK", MinWidth = 90, Classes = { "primary" }, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
+        var ok = new Button { Content = "OK", MinWidth = 80, Classes = { "primary" }, IsDefault = true, IsCancel = true };
         var dialog = new Window
         {
             Title = title,
             Width = 560,
             SizeToContent = SizeToContent.Height,
+            MaxHeight = 700,
             CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new StackPanel
-            {
-                Margin = new Avalonia.Thickness(28, 24, 28, 20),
-                Spacing = 18,
-                Children =
-                {
-                    new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-                    ok,
-                },
-            },
+            Content = DialogLayout(
+                new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                ok),
         };
         ok.Click += (_, _) => dialog.Close();
         await dialog.ShowDialog(this);
@@ -168,8 +162,9 @@ public partial class MainWindow : Window
     /// <summary>#15: the masters don't match the lights. Cancel is the default (Enter and Esc).</summary>
     internal async Task<bool> ConfirmMismatchesAsync(IReadOnlyList<string> problems)
     {
-        var cancel = new Button { Content = "Cancel", Classes = { "primary" }, MinWidth = 120, IsDefault = true, IsCancel = true };
-        var proceed = new Button { Content = "Proceed anyway", Classes = { "toolbar" }, MinWidth = 160 };
+        // Cancel stays the highlighted default (Enter and Esc); it sits first, the standard place (#33).
+        var cancel = new Button { Content = "Cancel", Classes = { "primary" }, MinWidth = 80, IsDefault = true, IsCancel = true };
+        var proceed = new Button { Content = "Proceed anyway", MinWidth = 80 };
         var list = new StackPanel { Spacing = 4 };
         foreach (var p in problems)
             list.Children.Add(new TextBlock { Text = "•  " + p, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
@@ -179,34 +174,30 @@ public partial class MainWindow : Window
             Width = 680,
             SizeToContent = SizeToContent.Height,
             MaxHeight = 700,
+            MinWidth = 400,
             CanResize = true,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new StackPanel
-            {
-                Margin = new Avalonia.Thickness(28, 24, 28, 20),
-                Spacing = 16,
-                Children =
+            Content = DialogLayout(
+                new StackPanel
                 {
-                    new TextBlock
+                    Spacing = 8,
+                    Children =
                     {
-                        Text = "Calibration masters don't match the light frames. Nothing has been processed yet.",
-                        TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                    },
-                    new ScrollViewer { MaxHeight = 420, Content = list },
-                    new TextBlock
-                    {
-                        Text = "Cancel stops here. Proceed anyway calibrates with these masters as they are. Your choice is written to the log.",
-                        TextWrapping = Avalonia.Media.TextWrapping.Wrap, Classes = { "hint" },
-                    },
-                    new StackPanel
-                    {
-                        Orientation = Avalonia.Layout.Orientation.Horizontal,
-                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
-                        Spacing = 12,
-                        Children = { proceed, cancel },
+                        new TextBlock
+                        {
+                            Text = "Calibration masters don't match the light frames. Nothing has been processed yet.",
+                            TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontWeight = Avalonia.Media.FontWeight.SemiBold,
+                        },
+                        // Above the list, so a long list can't scroll it out of sight.
+                        new TextBlock
+                        {
+                            Text = "Cancel stops here. Proceed anyway calibrates with these masters as they are. Your choice is written to the log.",
+                            TextWrapping = Avalonia.Media.TextWrapping.Wrap, Classes = { "hint" },
+                        },
+                        list,
                     },
                 },
-            },
+                cancel, proceed),
         };
         cancel.Click += (_, _) => dialog.Close(false);
         proceed.Click += (_, _) => dialog.Close(true);
@@ -218,36 +209,26 @@ public partial class MainWindow : Window
     /// <summary>Asked when the Schedule Start time has already passed today.</summary>
     internal async Task<ScheduleChoice> AskStartPassedAsync(string time)
     {
-        var now = new Button { Content = "Start Monitoring Now", Classes = { "primary" }, MinWidth = 200 };
-        var tomorrow = new Button { Content = $"Start Tomorrow at {time}", Classes = { "toolbar" }, MinWidth = 200 };
+        // Cancel first, then the two choices; the primary one last, at the bottom right (#33).
+        var cancel = new Button { Content = "Cancel", MinWidth = 80, IsCancel = true };
+        var tomorrow = new Button { Content = $"Start Tomorrow at {time}", MinWidth = 80 };
+        var now = new Button { Content = "Start Monitoring Now", Classes = { "primary" }, MinWidth = 80 };
         var dialog = new Window
         {
             Title = "Schedule Start Time Has Passed",
-            Width = 520,
+            Width = 560,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new StackPanel
-            {
-                Margin = new Avalonia.Thickness(28, 24, 28, 20),
-                Spacing = 18,
-                Children =
+            Content = DialogLayout(
+                new TextBlock
                 {
-                    new TextBlock
-                    {
-                        Text = $"The Schedule Start time ({time}) has already passed for today.\n\nWhat would you like to do?",
-                        TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-                    },
-                    new StackPanel
-                    {
-                        Orientation = Avalonia.Layout.Orientation.Horizontal,
-                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-                        Spacing = 12,
-                        Children = { now, tomorrow },
-                    },
+                    Text = $"The Schedule Start time ({time}) has already passed for today.\n\nWhat would you like to do?",
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap,
                 },
-            },
+                cancel, tomorrow, now),
         };
+        cancel.Click += (_, _) => dialog.Close(null);
         now.Click += (_, _) => dialog.Close(ScheduleChoice.Now);
         tomorrow.Click += (_, _) => dialog.Close(ScheduleChoice.Tomorrow);
         var r = await dialog.ShowDialog<ScheduleChoice?>(this);
@@ -300,45 +281,27 @@ public partial class MainWindow : Window
     {
         var confirmBtn = new Button
         {
-            Content = confirmText, MinWidth = 110,
+            Content = confirmText, MinWidth = 80,
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
         };
+        // The safe choice stays highlighted and is the default (Enter and Esc); it sits first (#33).
         var cancelBtn = new Button
         {
-            Content = cancelText, MinWidth = 110,
+            Content = cancelText, MinWidth = 80,
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-            Classes = { "primary" },
+            Classes = { "primary" }, IsDefault = true, IsCancel = true,
         };
 
         var dialog = new Window
         {
             Title                 = title,
-            Width                 = 380,
+            Width                 = 420,
             SizeToContent         = SizeToContent.Height,
             CanResize             = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new StackPanel
-            {
-                Margin  = new Avalonia.Thickness(28, 24, 28, 20),
-                Spacing = 18,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text          = message,
-                        TextWrapping  = Avalonia.Media.TextWrapping.Wrap,
-                        TextAlignment = Avalonia.Media.TextAlignment.Center,
-                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-                    },
-                    new StackPanel
-                    {
-                        Orientation = Avalonia.Layout.Orientation.Horizontal,
-                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-                        Spacing = 12,
-                        Children = { cancelBtn, confirmBtn },
-                    },
-                },
-            },
+            Content = DialogLayout(
+                new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                cancelBtn, confirmBtn),
         };
 
         confirmBtn.Click += (_, _) => dialog.Close(true);
@@ -368,39 +331,57 @@ public partial class MainWindow : Window
         var btn = new Button
         {
             Content                    = "OK",
-            HorizontalAlignment        = Avalonia.Layout.HorizontalAlignment.Center,
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-            MinWidth                   = 70,
+            MinWidth                   = 80,
             Classes                    = { "primary" },
+            IsDefault                  = true,
+            IsCancel                   = true,
         };
 
         var dialog = new Window
         {
             Title                 = title,
-            Width                 = 320,
+            Width                 = 420,
             SizeToContent         = SizeToContent.Height,
+            MaxHeight             = 600,
             CanResize             = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new StackPanel
-            {
-                Margin  = new Avalonia.Thickness(28, 24, 28, 20),
-                Spacing = 18,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text                = message,
-                        TextWrapping        = Avalonia.Media.TextWrapping.Wrap,
-                        TextAlignment       = Avalonia.Media.TextAlignment.Center,
-                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-                    },
-                    btn,
-                }
-            },
+            Content = DialogLayout(
+                new SelectableTextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                btn),
         };
 
         btn.Click += (_, _) => dialog.Close();
         await dialog.ShowDialog(this);
+    }
+
+    /// <summary>#33: the standard dialog layout. The body scrolls (margins 16 × 12) if it is taller than
+    /// the window; the buttons sit below it at the bottom right, under a thin separator line, so they
+    /// are always visible. Pass the buttons in order: Cancel first, the primary button last.</summary>
+    internal static Control DialogLayout(Control body, params Button[] buttons)
+    {
+        var bar = new StackPanel
+        {
+            Orientation         = Avalonia.Layout.Orientation.Horizontal,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Spacing             = 8,
+            Margin              = new Avalonia.Thickness(16, 8, 16, 10),
+        };
+        foreach (var b in buttons) bar.Children.Add(b);
+        var footer = new Border
+        {
+            BorderBrush     = Avalonia.Application.Current?.FindResource("BrushSep") as Avalonia.Media.IBrush,
+            BorderThickness = new Avalonia.Thickness(0, 1, 0, 0),
+            Child           = bar,
+        };
+        DockPanel.SetDock(footer, Dock.Bottom);
+        var scroller = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility   = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Content = new Border { Margin = new Avalonia.Thickness(16, 12, 16, 12), Child = body },
+        };
+        return new DockPanel { Children = { footer, scroller } };
     }
 
     private void OnQuickStartClick(object? sender, RoutedEventArgs e)
@@ -410,6 +391,8 @@ public partial class MainWindow : Window
             Title                 = "Quick Start",
             Width                 = 700,
             Height                = 640,
+            MinWidth              = 400,
+            MinHeight             = 300,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content               = new QuickStartView(),
         };
@@ -446,6 +429,8 @@ public partial class MainWindow : Window
             Title                 = "User Guide",
             Width                 = 900,
             Height                = 700,
+            MinWidth              = 480,
+            MinHeight             = 300,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content               = new UserGuideView(),
         };
@@ -461,13 +446,8 @@ public partial class MainWindow : Window
         if (!System.IO.File.Exists(src))
         {
             SessionLogService.Write($"[Help] User Guide PDF not found at {src}");
-            await new Window
-            {
-                Title = "User Guide PDF", Width = 420, Height = 140, CanResize = false,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Content = new TextBlock { Text = "The PDF User Guide is missing from this installation. Help → User Guide shows the same guide inside FITS Calibrator.",
-                                          TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(16) },
-            }.ShowDialog(this);
+            await ShowInfoAsync("User Guide PDF",
+                "The PDF User Guide is missing from this installation. Help → User Guide shows the same guide inside FITS Calibrator.");
             return;
         }
         try
@@ -499,6 +479,8 @@ public partial class MainWindow : Window
             Title                 = "Revision History",
             Width                 = 720,
             Height                = 560,
+            MinWidth              = 400,
+            MinHeight             = 300,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content               = new RevisionHistoryView(),
         };
@@ -533,47 +515,30 @@ public partial class MainWindow : Window
         var entry = System.Array.Find(RevisionHistoryData.All, e => e.Version == current);
         if (entry is null) return;
 
-        var header = new TextBlock
-        {
-            Text    = $"What's New in FITS Calibrator v{current}",
-            Classes = { "h2" },
-            Margin  = new Avalonia.Thickness(32, 20, 32, 0),
-        };
-        DockPanel.SetDock(header, Dock.Top);
-
-        var body = new StackPanel { Spacing = 8, Margin = new Avalonia.Thickness(32, 12, 32, 24) };
+        var body = new StackPanel { Spacing = 8 };
+        body.Children.Add(new TextBlock { Text = $"What's New in FITS Calibrator v{current}", Classes = { "h2" } });
         foreach (var bullet in entry.Bullets)
             body.Children.Add(new TextBlock { Text = bullet, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
-
-        var scroller = new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            VerticalScrollBarVisibility   = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            Content                       = body,
-        };
 
         var ok = new Button
         {
             Content                    = "OK",
-            MinWidth                   = 90,
+            MinWidth                   = 80,
             Classes                    = { "primary" },
-            HorizontalAlignment        = Avalonia.Layout.HorizontalAlignment.Right,
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-            Margin                     = new Avalonia.Thickness(0, 8, 24, 14),
+            IsDefault                  = true,
+            IsCancel                   = true,
         };
-        DockPanel.SetDock(ok, Dock.Bottom);
 
         var win = new Window
         {
             Title                 = $"What's New in FITS Calibrator v{current}",
             Width                 = 720,
             Height                = 560,
+            MinWidth              = 400,
+            MinHeight             = 240,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new DockPanel
-            {
-                LastChildFill = true,
-                Children      = { header, ok, scroller },
-            },
+            Content               = DialogLayout(body, ok),
         };
         ok.Click += (_, _) => win.Close();
         await win.ShowDialog(this);
@@ -646,7 +611,7 @@ public partial class MainWindow : Window
         {
             Title                 = "Settings — Plate Solvers",
             Width                 = 640,
-            Height                = 660,
+            Height                = 600,
             MinWidth              = 520,
             MinHeight             = 400,
             CanResize             = true,
@@ -667,6 +632,7 @@ public partial class MainWindow : Window
         {
             Title                 = "Settings — General",
             Width                 = 620,
+            MinWidth              = 400,
             SizeToContent         = SizeToContent.Height,
             CanResize             = true,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -714,6 +680,8 @@ public partial class MainWindow : Window
             Title = "Test Dark Scaling",
             Width = 780,
             Height = 600,
+            MinWidth = 740,
+            MinHeight = 360,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = new DarkScalingTestView { DataContext = tvm },
         };
@@ -733,6 +701,8 @@ public partial class MainWindow : Window
             Title                 = "Diagnostics — Session Log",
             Width                 = 900,
             Height                = 600,
+            MinWidth              = 540,
+            MinHeight             = 300,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content               = new DiagnosticsView { DataContext = diagVm },
         };

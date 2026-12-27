@@ -23,6 +23,7 @@ public static class RevisionHistoryData
             "• Changed: Start's check for compressed frames (Calibration off, plate solving on) stops at the first .fz it finds and names it, instead of listing and counting the whole folder, and a folder that can't be read no longer stops Start: each .fz frame is still refused when it comes to be solved.",
             "• Changed: the Run tab's Night plan is now called Batch. Your saved list of folders is kept.",
             "• New: Help → Support. A small window with the support email address, with a Copy button to paste it into your own email app, and a button that opens Submit Feedback for suspected bugs and feature ideas.",
+            "• Changed: every window and message box has its buttons in the same place, at the bottom right, below a thin line. Settings windows end with Cancel then Save; information windows with a single Close or OK. When a window scrolls, its buttons stay visible below the scrolling area. The sub-windows use the main window's compact spacing, and each can be made smaller without cutting anything off. The message box for a Schedule Start time that has passed now also has a Cancel button.",
             "• The User Guide has a new section, Compressed FITS (.fz), and four new references (Pence et al. 2009 and 2010, the FITS Tiled Image Compression Convention, HEASARC's fpack documentation).",
         ]),
         new("3.0.0", "2026-12-11",

@@ -39,11 +39,11 @@ public class HelpButton : Button
     {
         base.OnClick();
         var owner = TopLevel.GetTopLevel(this) as Window;
-        var ok = new Button { Content = "OK", MinWidth = 70, HorizontalAlignment = HorizontalAlignment.Right };
+        var ok = new Button { Content = "OK", MinWidth = 80, IsDefault = true, IsCancel = true };
         ok.Classes.Add("primary");
         var text = new SelectableTextBlock
         {
-            Text = HelpText, TextWrapping = TextWrapping.Wrap, FontSize = 13, LineHeight = 19,
+            Text = HelpText, TextWrapping = TextWrapping.Wrap,
         };
         var dlg = new Window
         {
@@ -51,16 +51,9 @@ public class HelpButton : Button
             Width = 620, MaxHeight = 640, SizeToContent = SizeToContent.Height,
             WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
             CanResize = true,
-            Content = new DockPanel
-            {
-                Margin = new Thickness(18, 16),
-                Children =
-                {
-                    // OK pinned at the bottom so a long explanation never pushes it off-screen.
-                    new Border { [DockPanel.DockProperty] = Dock.Bottom, Margin = new Thickness(0, 12, 0, 0), Child = ok },
-                    new ScrollViewer { VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Content = text },
-                },
-            },
+            MinWidth = 360,
+            // #33 layout: OK at the bottom right under a separator, so a long explanation never pushes it off-screen.
+            Content = FitsCalibrator.MainWindow.DialogLayout(text, ok),
         };
         ok.Click += (_, _) => dlg.Close();
         if (owner is not null) await dlg.ShowDialog(owner); else dlg.Show();

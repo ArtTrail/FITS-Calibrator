@@ -13,23 +13,26 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <DockPanel Margin="20,16">
+    <DockPanel>
         <!-- Step indicator -->
-        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="16,12,16,8">
             <TextBlock Classes="h2" Text="{Binding StepText}"/>
             <Rectangle Height="1" Fill="{StaticResource BrushSep}" Margin="0,6,0,0"/>
         </StackPanel>
 
-        <!-- Buttons -->
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
-            <Button Content="Back" Command="{Binding BackCommand}" IsEnabled="{Binding CanBack}" MinWidth="80"/>
-            <Button Classes="primary" Content="{Binding NextText}" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" MinWidth="90"
-                    ToolTip.Tip="Next page. Finish sets the Data tab's calibration boxes."/>
+        <!-- Buttons: Cancel, then Back and Next/Finish (primary) at the bottom right,
+             outside the scrolling area (#33). -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BrushSep}" BorderThickness="0,1,0,0">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="16,8,16,10">
             <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="80" ToolTip.Tip="Close without changing anything."/>
+            <Button Content="Back" Command="{Binding BackCommand}" IsEnabled="{Binding CanBack}" MinWidth="80"/>
+            <Button Classes="primary" Content="{Binding NextText}" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" MinWidth="80"
+                    ToolTip.Tip="Next page. Finish sets the Data tab's calibration boxes."/>
         </StackPanel>
+        </Border>
 
-        <ScrollViewer>
-            <StackPanel Spacing="10" Margin="0,0,16,0">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible" AllowAutoHide="False">
+            <StackPanel Spacing="8" Margin="16,4,16,12">
 
                 <!-- Page 1: bias -->
                 <StackPanel Spacing="10" IsVisible="{Binding IsPage0}">
@@ -88,12 +91,12 @@
                     <TextBlock FontWeight="SemiBold" Text="Still to look at" IsVisible="{Binding HasWarnings}" Margin="0,6,0,0"/>
                     <ItemsControl ItemsSource="{Binding WarningLines}" ItemTemplate="{StaticResource StatusLine}" IsVisible="{Binding HasWarnings}"/>
                     <TextBlock FontWeight="SemiBold" Text="Optional: test that your darks scale well" Margin="0,6,0,0"/>
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button Classes="toolbar" Content="Test Dark Scaling" Command="{Binding TestScalingCommand}"
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Button Classes="toolbar" Content="Test Dark Scaling" Command="{Binding TestScalingCommand}" VerticalAlignment="Center"
                                 ToolTip.Tip="Opens Tools → Test Dark Scaling with this bias and dark filled in. Add a shorter master dark to compare with."/>
-                        <TextBlock Classes="hint" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="520"
+                        <TextBlock Grid.Column="1" Classes="hint" TextWrapping="Wrap" VerticalAlignment="Center" Margin="10,0,0,0"
                                    Text="Once per camera: scales this dark down to a shorter real dark and compares them (User Guide, Section 2, Step 8)."/>
-                    </StackPanel>
+                    </Grid>
                     <TextBlock TextWrapping="Wrap" Margin="0,8,0,0"
                                Text="After Finish, check the line under each box on the Data tab, then click Check Masters on the Run tab to compare the masters with your lights before calibrating."/>
                 </StackPanel>

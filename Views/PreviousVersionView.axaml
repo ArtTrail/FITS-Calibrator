@@ -4,7 +4,7 @@
              x:DataType="vm:PreviousVersionViewModel"
              x:Class="FitsCalibrator.Views.PreviousVersionView">
 
-    <DockPanel Margin="20,16,20,16" MinWidth="540">
+    <DockPanel Margin="16,12,16,12" MinWidth="440">
 
         <!-- Button bar -->
         <StackPanel DockPanel.Dock="Bottom"
@@ -17,7 +17,6 @@
                     Command="{Binding DownloadCommand}" ToolTip.Tip="Download the selected version's file for this computer to a folder you choose."
                     MinWidth="100"/>
             <Button Content="Close"
-                    Classes="toolbar"
                     Command="{Binding CloseCommand}"
                     MinWidth="80"/>
         </StackPanel>

@@ -4,7 +4,7 @@
              x:DataType="vm:DiagnosticsViewModel"
              x:Class="FitsCalibrator.Views.DiagnosticsView">
 
-    <DockPanel Margin="12,10,12,10">
+    <DockPanel Margin="16,12,16,12">
 
         <!-- Button bar -->
         <StackPanel DockPanel.Dock="Bottom"
