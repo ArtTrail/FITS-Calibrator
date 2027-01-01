@@ -132,6 +132,12 @@ await session.Dispatch(async () =>
     await run.WaitAsync(TimeSpan.FromSeconds(10)); hold.TrySetResult(); hold = null;
     Check(first && !second && closes == 1 && Left() == before && vm is { IsUpdateAvailable: true, IsUpdateDownloading: false }, "closing during the download stops it, cleans up, then closes; a second close isn't held up");
 
+    closes = 0; hold = new(); run = vm.SelfUpdateNowCommand.ExecuteAsync(null);
+    for (int i = 0; i < 100 && Left() == before; i++) await Task.Delay(50);
+    bool heldUp = vm.StopUpdateBeforeClosing(shuttingDown: true);
+    bool stopped = await Task.WhenAny(run, Task.Delay(5000)) == run; hold.TrySetResult(); hold = null; await run;
+    Check(!heldUp && stopped && closes == 0, "a shutdown during the download isn't held up, and the download stops");
+
     var work = Directory.CreateDirectory(Path.Combine(root, "work")).FullName; File.Delete(Path.Combine(work, "cancel"));
     typeof(MainWindowViewModel).GetField("_restarting", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(vm, new UpdateOutcome(true, "ok", RestartScript: "x", WorkDir: work));
     vm.KeepRunning();

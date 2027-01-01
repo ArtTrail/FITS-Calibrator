@@ -130,8 +130,11 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>For the window's Closing: while Update Now is downloading or unpacking, stop it and return true (the
     /// window stays open until the update has cleaned up: the download deleted, a mounted DMG detached; then it
     /// closes). Else false.</summary>
-    public bool StopUpdateBeforeClosing()
+    /// <param name="shuttingDown">The computer is shutting down or the user is signing out: that isn't held up. The
+    /// update is stopped, and what it downloaded may stay in the temporary folder.</param>
+    public bool StopUpdateBeforeClosing(bool shuttingDown = false)
     {
+        if (shuttingDown) { _updateCts?.Cancel(); return false; }
         // A second close while it stops goes ahead: unpacking (hdiutil, ditto, tar) can't be stopped part way, and
         // if it hangs the window must still close.
         if (_updateCts is null || _closeAfterUpdate) return false;

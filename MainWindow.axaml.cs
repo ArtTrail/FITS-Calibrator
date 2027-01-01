@@ -53,7 +53,7 @@ public partial class MainWindow : Window
         {
             if (DataContext is not MainWindowViewModel vm) return;
             // Update Now is downloading or unpacking: it cleans up first, then closes the window itself.
-            if (vm.StopUpdateBeforeClosing()) { e.Cancel = true; return; }
+            if (vm.StopUpdateBeforeClosing(e.CloseReason == WindowCloseReason.OSShutdown)) { e.Cancel = true; return; }
             if (!_forceClose && vm.IsBusy)
             {
                 e.Cancel = true;
