@@ -70,7 +70,11 @@ From the [latest release](https://github.com/ArtTrail/FITS-Calibrator/releases/l
 | Windows (portable) | `FITSCalibrator-v3.2.0-win-x64.zip` |
 | macOS, Apple silicon | `FITSCalibrator-v3.2.0-osx-arm64.dmg` |
 | macOS, Intel | `FITSCalibrator-v3.2.0-osx-x64.dmg` |
-| Linux | `FITSCalibrator-v3.2.0-linux-x64.zip` |
+| Linux | `FITSCalibrator-v3.2.0-linux-x64.tar.gz` |
+
+On Linux, unpack it (`tar -xzf FITSCalibrator-v3.2.0-linux-x64.tar.gz`) and run `FITSCalibrator/FITSCalibrator`. Keep your own files out of that folder: an update replaces it.
+
+**Updates:** when a new version is out, **Update Now** downloads it, checks its signature, installs it and reopens FITS Calibrator, on Windows (installer copies), macOS and Linux. On macOS and Linux this starts with version 3.2.0, so moving to 3.2.0 itself is a manual install.
 
 The macOS app is ad-hoc signed, not notarized. The first time, open it with right-click → Open → Open.
 
@@ -92,12 +96,15 @@ dotnet publish FITSCalibrator.csproj -c Release -r win-x64 --self-contained true
 
 - `installer/FITSCalibrator.iss` is the Inno Setup script for the Windows installer.
 - `macos/publish_mac.sh` builds the macOS DMGs.
+- `tools/pack_linux.py` packs the Linux release files (published as a folder, not a single file).
+- Each release needs a `.sig` beside the Setup .exe, both DMGs and the .tar.gz. Update Now refuses a file without one.
 - `tools/build_userguide_view.py` regenerates `Views/UserGuideView.axaml` from `USER_GUIDE.md`.
 - `tools/build_userguide_pdf.py` rebuilds the PDF.
 - `tools/make_icon.py` regenerates the icon.
 
 The tests in `Tests/` are console programs (`dotnet run`):
 
+- `Update` checks Update Now: the release list, the signature and version checks, and what makes it refuse. It installs nothing. The install step itself is tested on Linux and macOS with `FITSCalibrator --selftest-update <release list address> <version to act as>`.
 - `Validation` compares the calibration engine with reference outputs from version 2.2.3, byte for byte. Run `Validation <data folder> <output folder>`. The data folder holds `inputs/` (3 raw lights, a master dark and flat, raw flats in `rawflats_R/`) and `ref/`, which `Tests/Validation/make_ref.py` makes by running the 2.2.3 Python source on those inputs.
 - `Pipeline` runs the batch, missing-master and folder-watch paths end to end.
 - `Features` covers the libraries, scaled darks, filter folders and the Batch.

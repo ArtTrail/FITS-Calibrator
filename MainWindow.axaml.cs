@@ -52,6 +52,8 @@ public partial class MainWindow : Window
         Closing += async (_, e) =>
         {
             if (DataContext is not MainWindowViewModel vm) return;
+            // Update Now is downloading or unpacking: it cleans up first, then closes the window itself.
+            if (vm.StopUpdateBeforeClosing()) { e.Cancel = true; return; }
             if (!_forceClose && vm.IsBusy)
             {
                 e.Cancel = true;
@@ -64,6 +66,7 @@ public partial class MainWindow : Window
                     _forceClose = true;
                     Close();
                 }
+                else vm.KeepRunning();
                 return;
             }
             vm.Shutdown();

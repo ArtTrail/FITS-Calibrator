@@ -8,7 +8,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\FITSCalibrator.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Same as AppVersion.Version: Update Now on macOS and Linux checks the new FITSCalibrator.dll's product and version. -->
     <Version>3.2.0</Version>
+    <Product>FITS Calibrator</Product>
   </PropertyGroup>
 
   <ItemGroup>

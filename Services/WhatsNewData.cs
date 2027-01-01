@@ -22,6 +22,7 @@ public static class WhatsNewData
             "Orbit: NINA can start and end calibration sessions by itself",
             "NINA can be on another computer: pair the two once with a code",
             "Darks, flats and bias among your lights are now skipped",
+            "Update Now installs new versions on macOS and Linux too",
         ],
         [
             "Each run ends with a summary line in the log",

@@ -17,7 +17,9 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT="$SCRIPT_DIR/FITSCalibrator/FITSCalibrator.csproj"
 PUBLISH_OUT="$SCRIPT_DIR/FITSCalibrator/bin/Release/net8.0/$RID/publish"
 DIST="$SCRIPT_DIR/$RID"
-VERSION="3.0.0"
+# The project's version. FITS Calibrator's updater compares it with the release's, so it is not typed again here.
+VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$PROJECT")"
+[ -n "$VERSION" ] || { echo "ERROR: no <Version> in $PROJECT"; exit 1; }
 APP_NAME="FITS Calibrator"
 EXE_NAME="FITSCalibrator"
 APP_BUNDLE="$DIST/$APP_NAME.app"
@@ -103,3 +105,4 @@ dmgbuild -s "$SCRIPT_DIR/dmg_settings.py" \
 
 echo ""
 echo "Done! Output: $DMG_OUT"
+echo "Sign it for the release (SignRelease): Update Now refuses a DMG without its .sig."

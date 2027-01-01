@@ -25,6 +25,7 @@ public partial class App : Application
             mainWindow.DataContext = vm;
             vm.BrowseUpdateFolderFunc = mainWindow.BrowseUpdateFolderAsync;
             vm.ShowInfoFunc           = mainWindow.ShowInfoAsync;
+            vm.OpenUrlAction          = MainWindow.OpenUrl;
             vm.RequestAppExitAction   = () => mainWindow.Close();
 
             desktop.MainWindow = mainWindow;

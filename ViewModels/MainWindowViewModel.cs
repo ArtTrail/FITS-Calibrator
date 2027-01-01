@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using FitsCalibrator.Services;
 
@@ -42,10 +43,11 @@ public partial class MainWindowViewModel : ViewModelBase
         Masters.Shutdown();
     }
 
-    // ── Update checker (issue #17; self-update via Inno installer added in v1.5.1) ──────────
+    // ── Update checker (Update Now on macOS and Linux: issue #34) ──────────
 
     public Func<Task<string?>>? BrowseUpdateFolderFunc { get; set; }
     public Func<string, string, Task>? ShowInfoFunc { get; set; }
+    public Action<string>? OpenUrlAction { get; set; }
     /// <summary>Closes the main window through its normal Closing path — used as a fallback if the
     /// installer's own close-and-reinstall doesn't complete promptly during self-update.</summary>
     public Action? RequestAppExitAction { get; set; }
@@ -104,9 +106,8 @@ public partial class MainWindowViewModel : ViewModelBase
         await CheckSelfUpdateAsync();
     }
 
-    // Only offered when this instance is an Inno-managed install (installer\FITSCalibrator.iss) AND the
-    // latest release actually has a Setup .exe asset — both independently checked, since a
-    // portable/manual copy (the zip) can't be safely reinstalled over silently.
+    // Only offered when this copy can be updated in place (an Inno-managed install on Windows, a .app on macOS, any
+    // folder on Linux) and the release has the file for this system. Else Download is there.
     private async Task CheckSelfUpdateAsync()
     {
         _pendingInstallerUpdate = null;
@@ -114,67 +115,160 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!UpdateService.IsSelfUpdateCapable()) return;
 
         var installerInfo = await UpdateService.CheckInstallerAsync(Version);
-        if (installerInfo is null) return;
+        if (installerInfo is null || installerInfo.DownloadUrl.Length == 0) return;
 
         _pendingInstallerUpdate = installerInfo;
         CanSelfUpdate = true;
     }
 
-    [RelayCommand]
-    private async Task SelfUpdateNow()
-    {
-        if (_pendingInstallerUpdate is null) return;
+    // Set while Update Now downloads and unpacks (UpdateInstaller.PrepareAsync), which runs off the UI thread, so
+    // the window can be closed meanwhile. Closing then stops the update first (StopUpdateBeforeClosing).
+    private CancellationTokenSource? _updateCts;
+    private bool _closeAfterUpdate;
+    private UpdateOutcome? _restarting;     // macOS/Linux: its script is waiting for this window to close
 
-        var tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "FITSCalibrator");
-        System.IO.Directory.CreateDirectory(tempDir);
-        var destPath = System.IO.Path.Combine(tempDir, _pendingInstallerUpdate.AssetName);
+    /// <summary>For the window's Closing: while Update Now is downloading or unpacking, stop it and return true (the
+    /// window stays open until the update has cleaned up: the download deleted, a mounted DMG detached; then it
+    /// closes). Else false.</summary>
+    public bool StopUpdateBeforeClosing()
+    {
+        // A second close while it stops goes ahead: unpacking (hdiutil, ditto, tar) can't be stopped part way, and
+        // if it hangs the window must still close.
+        if (_updateCts is null || _closeAfterUpdate) return false;
+        _closeAfterUpdate = true;
+        SessionLogService.Write("[Update] Window closed during Update Now: stopping the update first");
+        UpdateStatusText = "Stopping the update — FITS Calibrator closes when it has cleaned up…";
+        _updateCts.Cancel();
+        return true;
+    }
+
+    [RelayCommand]
+    private async Task SelfUpdateNowAsync()
+    {
+        SessionLogService.Write("[Update] User clicked Update Now (self-update)");
+        if (_pendingInstallerUpdate is null || await SelfUpdateMustWaitAsync()) return;
+        var update = _pendingInstallerUpdate;
 
         IsUpdateAvailable   = false;
         IsUpdateDownloading = true;
         UpdateStatusText    = "Downloading update…";
 
-        try
+        var progress = new Progress<(long done, long total)>(t =>
         {
-            var progress = new Progress<(long done, long total)>(t =>
+            if (t.total > 0)
             {
-                if (t.total > 0)
-                {
-                    UpdateProgress   = (double)t.done / t.total * 100;
-                    UpdateStatusText = $"Downloading update… {t.done / 1_048_576.0:F1} MB / {t.total / 1_048_576.0:F1} MB";
-                }
-            });
-            await UpdateService.DownloadFileAsync(_pendingInstallerUpdate.DownloadUrl, destPath, progress, default);
+                UpdateProgress   = (double)t.done / t.total * 100;
+                UpdateStatusText = $"Downloading update… {t.done / 1_048_576.0:F1} MB / {t.total / 1_048_576.0:F1} MB";
+            }
+        });
+        // Downloads it, checks that the offline FITS Calibrator release key signed it and that it is the FITS Calibrator version
+        // announced, and on macOS/Linux unpacks it (UpdateInstaller). Nothing is installed if a check fails, so a
+        // tampered or replaced release file can't be installed.
+        UpdateOutcome outcome;
+        // Off the UI thread: checking the folder, hashing the download and unpacking it (hdiutil, ditto, tar) block.
+        _updateCts = new CancellationTokenSource();
+        var ct = _updateCts.Token;
+        try { outcome = await Task.Run(() => UpdateInstaller.PrepareAsync(update, progress, ct: ct)); }
+        catch (Exception ex) { outcome = new UpdateOutcome(false, ex.Message); }
+        finally { _updateCts.Dispose(); _updateCts = null; }
+        if (_closeAfterUpdate)
+        {
+            UpdateInstaller.Discard(outcome);   // a refused one has already been removed
+            SessionLogService.Write("[Update] Update stopped; closing");
+            // The update banner is back as it was, in case the close is cancelled after all (a question about a
+            // run in progress, answered Cancel).
+            _closeAfterUpdate   = false;
+            IsUpdateDownloading = false;
+            IsUpdateAvailable   = true;
+            UpdateStatusText    = "";
+            RequestAppExitAction?.Invoke();
+            return;
+        }
+        if (!outcome.Ok)
+        {
+            SessionLogService.Write($"[Update] {update.AssetName} not installed: {outcome.Reason}");
+            UpdateStatusText    = $"Update not installed: {outcome.Reason}. Download it from FITS Calibrator's releases page on GitHub instead.";
+            IsUpdateDownloading = false;
+            IsUpdateDone        = true;
+            return;
+        }
+        SessionLogService.Write($"[Update] {update.AssetName}: signature and version checked.");
 
-            // Verify the downloaded installer against its detached ECDSA signature before running
-            // anything. A release that ships no .sig, or one that fails to verify, is refused —
-            // the downloaded file is deleted and the user is told to update manually. This is the
-            // gate that stops a tampered/MITM'd installer from being launched silently.
-            UpdateStatusText = "Verifying update signature…";
-            if (string.IsNullOrEmpty(_pendingInstallerUpdate.SignatureUrl) ||
-                !await UpdateService.VerifyInstallerAsync(destPath, _pendingInstallerUpdate.SignatureUrl, default))
+        if (!await CanInstallUpdateAsync()) { UpdateInstaller.Discard(outcome); return; }
+
+        UpdateStatusText = "Installing update — FITS Calibrator will close and reopen automatically…";
+        if (outcome.InstallerPath is not null)
+        {
+            SessionLogService.Write($"[Update] Launching silent installer: {outcome.InstallerPath}");
+            try { UpdateService.LaunchSilentInstall(outcome.InstallerPath); }
+            catch (Exception ex)
             {
-                try { System.IO.File.Delete(destPath); } catch { }
-                UpdateStatusText    = "Update blocked: signature could not be verified. Please download and install manually.";
+                UpdateInstaller.Discard(outcome);
+                SessionLogService.Write($"[Update] Self-update failed: {ex.Message}");
+                UpdateStatusText    = $"Update failed: {ex.Message}";
                 IsUpdateDownloading = false;
                 IsUpdateDone        = true;
                 return;
             }
 
-            UpdateStatusText = "Installing update — FITS Calibrator will close and reopen automatically…";
-            UpdateService.LaunchSilentInstall(destPath);
-
-            // The installer's Restart Manager-based CloseApplications should close this window on
-            // its own once it detects the file lock on FITSCalibrator.exe. This is a fallback in case
-            // that doesn't happen promptly, so the update never gets stuck with two processes.
+            // The installer's Restart Manager-based CloseApplications should close this window
+            // on its own once it detects the file lock on FITS Calibrator.exe. This is a fallback in
+            // case that doesn't happen promptly, so the update never gets stuck with two
+            // processes running.
             await Task.Delay(TimeSpan.FromSeconds(5));
             RequestAppExitAction?.Invoke();
+            return;
         }
+
+        // macOS/Linux: the script waits for FITS Calibrator to quit, swaps in the new copy and opens it again.
+        try { await Task.Run(() => UpdateInstaller.StartRestartScript(outcome.RestartScript!)); }
         catch (Exception ex)
         {
-            UpdateStatusText    = $"Update failed: {ex.Message}";
+            // After a timeout the script may still start: mark the update cancelled so it installs nothing and
+            // cleans up, instead of deleting files it may be using.
+            if (ex is TimeoutException) UpdateInstaller.Cancel(outcome);
+            else UpdateInstaller.Discard(outcome);
+            SessionLogService.Write($"[Update] Could not start the install step: {ex}");
+            UpdateStatusText    = $"Update not installed: {ex.Message}. Download it from FITS Calibrator's releases page on GitHub instead.";
             IsUpdateDownloading = false;
             IsUpdateDone        = true;
+            return;
         }
+        SessionLogService.Write($"[Update] Restarting to install (log: {UpdateInstaller.LogPath}).");
+        _restarting = outcome;
+        RequestAppExitAction?.Invoke();
+    }
+
+    /// <summary>The user chose not to close after all (something started at the last moment): the waiting install
+    /// step must not go ahead when the window is closed later, without the user expecting it.</summary>
+    public void KeepRunning()
+    {
+        if (_restarting is null) return;
+        UpdateInstaller.Cancel(_restarting);
+        _restarting = null;
+        SessionLogService.Write("[Update] The window stays open: update cancelled");
+        IsUpdateDownloading = false;
+        IsUpdateAvailable   = true;
+    }
+
+    // A run may have started during the download. Leave Update Now available for another try.
+    private async Task<bool> CanInstallUpdateAsync()
+    {
+        if (!await SelfUpdateMustWaitAsync()) return true;
+        IsUpdateDownloading = false;
+        IsUpdateAvailable   = true;
+        return false;
+    }
+
+    /// <summary>True, and the user is told why, when FITS Calibrator can't be updated now: the update closes it,
+    /// which would stop what is running.</summary>
+    private async Task<bool> SelfUpdateMustWaitAsync()
+    {
+        if (!IsBusy) return false;
+        if (ShowInfoFunc is not null)
+            await ShowInfoFunc("Still Working", "FITS Calibrator is still running (Monitor, Process Existing Files, a scheduled start, an Orbit session or a master build). " +
+                "The update closes FITS Calibrator, which would stop it. Let it finish or stop it, then click Update Now again.");
+        return true;
     }
 
     [RelayCommand]
@@ -191,7 +285,16 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task DownloadUpdate()
     {
-        if (_pendingUpdate is null || BrowseUpdateFolderFunc is null) return;
+        if (_pendingUpdate is null) return;
+        if (_pendingUpdate.DownloadUrl.Length == 0)
+        {
+            // The release has no file for this system: its page has what there is.
+            SessionLogService.Write($"[Update] No {_pendingUpdate.AssetName} in the release; opening the release page");
+            IsUpdateAvailable = false;
+            if (_pendingUpdate.ReleasePageUrl is { } page) OpenUrlAction?.Invoke(page);
+            return;
+        }
+        if (BrowseUpdateFolderFunc is null) return;
 
         var folder = await BrowseUpdateFolderFunc();
         if (folder is null) return;
@@ -212,7 +315,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
             });
             await UpdateService.DownloadFileAsync(_pendingUpdate.DownloadUrl, destPath, progress, default);
-            UpdateStatusText    = $"Downloaded to {destPath} — extract to update.";
+            UpdateStatusText    = $"Downloaded to {destPath}. {(destPath.EndsWith(".dmg") ? "Open it and drag FITS Calibrator to Applications" : "Unpack it over the old copy")} to update.";
             IsUpdateDownloading = false;
             IsUpdateDone        = true;
         }

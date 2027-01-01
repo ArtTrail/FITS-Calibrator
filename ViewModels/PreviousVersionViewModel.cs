@@ -75,7 +75,7 @@ public partial class PreviousVersionViewModel : ObservableObject
             });
             await UpdateService.DownloadFileAsync(SelectedRelease.DownloadUrl, destPath, progress, default);
             var ext  = System.IO.Path.GetExtension(SelectedRelease.AssetName).ToUpperInvariant();
-            var hint = ext == ".DMG" ? "open the DMG to install" : "extract the ZIP to use this version";
+            var hint = ext == ".DMG" ? "open the DMG to install" : "unpack it into a folder of its own to use this version";
             StatusText = $"Downloaded to {folder} — {hint}.";
         }
         catch (Exception ex)

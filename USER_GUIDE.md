@@ -627,7 +627,9 @@ Scaling works when the scaled error is well under 1 ADU everywhere, including th
 
 **Help → Submit Feedback** — sends a bug report or feature request to the project's GitHub page (it is publicly visible). Choose the **Type**, add an optional one-line **Summary**, describe the problem or idea in **Description**, and give a **Contact email** (both required). If you add your **GitHub username**, you are @mentioned on the issue, so GitHub tells you when it is updated or closed. The version and operating system are added for you. Then save the session log (Tools → Diagnostics → Save Log) and email it, so the problem can be investigated.
 
-**Help → Check for Updates / Previous Versions** — FITS Calibrator checks GitHub for a newer version. An installed copy can update itself (Update Now); a copy from a zip or dmg downloads the new zip or dmg for you to replace.
+**Help → Check for Updates / Previous Versions** — FITS Calibrator checks GitHub for a newer version. **Update Now** downloads the new version, checks its signature, installs it and reopens FITS Calibrator, on Windows (a copy from the installer), macOS and Linux. Your settings are kept. It waits until nothing is running: stop Monitor, Process Existing Files and any Orbit session first. **Download** saves the new version for you to install yourself; the Windows zip is updated this way.
+
+Update Now refuses, says why and changes nothing when the download's signature is missing or wrong, when FITS Calibrator isn't allowed to replace its own folder (installed by another user, for example), when another FITS Calibrator window is open from the same copy (macOS and Linux), or when its folder on Linux also holds files that aren't its own. On macOS and Linux, each update is recorded in `logs/update.log` in the settings folder.
 
 ## 10. Tips and Troubleshooting
 

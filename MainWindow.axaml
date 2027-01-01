@@ -88,11 +88,11 @@
                         Command="{Binding SelfUpdateNowCommand}"
                         IsVisible="{Binding CanSelfUpdate}"
                         Classes="primary"
-                        ToolTip.Tip="Downloads and installs the update automatically — FITS Calibrator will close and reopen on its own. (Only shown for installer-based installs.)"/>
+                        ToolTip.Tip="Downloads and installs the update automatically — FITS Calibrator will close and reopen on its own."/>
                 <Button Content="Download"
                         Command="{Binding DownloadUpdateCommand}"
                         Classes="toolbar"
-                        ToolTip.Tip="Downloads the zip/dmg to a folder you choose — you extract and replace the app files yourself."/>
+                        ToolTip.Tip="Downloads the new version to a folder you choose, for you to install yourself."/>
                 <Button Content="Skip"
                         Command="{Binding SkipUpdateCommand}"
                         Classes="toolbar"/>
@@ -122,15 +122,15 @@
                 IsVisible="{Binding IsUpdateDone}"
                 Background="#1a4a1a"
                 Padding="8,6">
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="OK"
+                        Command="{Binding DismissUpdateDoneCommand}"
+                        Classes="toolbar" Margin="8,0,0,0" VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding UpdateStatusText}"
                            Foreground="#90ee90"
                            VerticalAlignment="Center"
-                           TextWrapping="NoWrap"/>
-                <Button Content="OK"
-                        Command="{Binding DismissUpdateDoneCommand}"
-                        Classes="toolbar"/>
-            </StackPanel>
+                           TextWrapping="Wrap"/>
+            </DockPanel>
         </Border>
 
         <!-- ── Separator ────────────────────────────────────────────────── -->
