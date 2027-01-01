@@ -91,6 +91,8 @@ public partial class ProcessingViewModel : ViewModelBase
 
         ActivityLogService.Instance.LineAdded += OnLogLine;
 
+        InitOrbit();
+
         _ticker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _ticker.Tick += (_, _) => OnTick();
         _ticker.Start();
@@ -507,6 +509,8 @@ public partial class ProcessingViewModel : ViewModelBase
     public bool CanStartBatch => !IsMonitoring && !IsArmed && !IsBatchRunning;
     public bool CanCancelBatch => IsBatchRunning;
     public bool IsBusy => IsMonitoring || IsArmed || IsBatchRunning;
+    /// <summary>An Orbit session is open. It doesn't lock the settings: it keeps the ones it was opened with.</summary>
+    public bool HasOpenSessions => _sessions.AnyOpen;
     /// <summary>Folders and masters can't change under a running Monitor or batch.</summary>
     public bool SettingsEditable => !IsBusy;
 
@@ -603,8 +607,6 @@ public partial class ProcessingViewModel : ViewModelBase
     private List<string> Validate(bool batch)
     {
         var errors = new List<string>();
-        if (CalEnabled && RoundingOn && ParseQuantize() is null)
-            errors.Add("• Data tab → Compress calibrated lights: the rounding level must be a number from 1 to 1000 (16 is recommended).");
         if (UseNightPlan)
         {
             var rows = EnabledPlanRows();
@@ -625,6 +627,39 @@ public partial class ProcessingViewModel : ViewModelBase
             if (OutputDir.Trim().Length == 0)
                 errors.Add("• Output Directory is not set.");
         }
+        errors.AddRange(SetupErrors(nothingToDo: batch));
+        if (!CalEnabled && PlateSolveEnabled)
+        {
+            var folders = UseNightPlan
+                ? EnabledPlanRows().Select(r => (r.DisplayName + ": ", r.InputDir.Trim(), r.OutputDir.Trim()))
+                : [("", InputDir.Trim(), OutputDir.Trim())];
+            foreach (var (label, inDir, outDir) in folders)
+                if (CompressedInputError(label, inDir, outDir) is { } fz) errors.Add(fz);
+        }
+        if (!batch)
+        {
+            var watched = UseNightPlan ? EnabledPlanRows().Select(r => r.InputDir.Trim()) : [InputDir.Trim()];
+            foreach (var s in _sessions.Watched().Where(s => watched.Any(w => w.Length > 0 && WatchSessions.Overlap(w, s.Folder))))
+                errors.Add($"• The Orbit session '{s.Name}' is already watching {s.Folder}, so its frames would be calibrated twice.");
+        }
+        if (!batch && ScheduleStopEnabled && ParseClock(ScheduleStopTime) is null)
+            errors.Add($"• Schedule Stop time '{ScheduleStopTime}' is not valid.  Please use HH:MM in 24-hour format.");
+        return errors;
+    }
+
+    /// <summary>Solving in place edits the header, which a compressed frame can't take.</summary>
+    private static string? CompressedInputError(string label, string inDir, string outDir) =>
+        CalibrationPipeline.FirstCompressedInput(inDir, outDir) is { } fz
+            ? $"• {label}Plate solving with Calibration off can't solve compressed (.fz) frames, and {inDir} has some (e.g. {Path.GetFileName(fz)}). " +
+              "Turn Calibration on (the calibrated copy is solved), or solve uncompressed copies."
+            : null;
+
+    /// <summary>What is wrong with the solvers and masters chosen, whatever the folders.</summary>
+    private List<string> SetupErrors(bool nothingToDo)
+    {
+        var errors = new List<string>();
+        if (CalEnabled && RoundingOn && ParseQuantize() is null)
+            errors.Add("• Data tab → Compress calibrated lights: the rounding level must be a number from 1 to 1000 (16 is recommended).");
         if (PlateSolveEnabled && UsesAstap && !File.Exists(_cfg.AstapExe.Trim()))
             errors.Add("• ASTAP is not set up (or not found). Set its executable in Tools → Settings → Plate Solvers, or choose another solver.");
         if (PlateSolveEnabled && UsesStarFix && !StarFixSolver.IsValidInstall(_cfg.StarFixDir))
@@ -643,24 +678,8 @@ public partial class ProcessingViewModel : ViewModelBase
             if (FlatsEnabled && DarkFlatsEnabled && DarkFlatsPath.Trim().Length == 0)
                 errors.Add($"• Dark flats is ticked but no dark-flat {(UseMasterFiles ? "file" : "folder")} is set.");
         }
-        if (batch && !CalEnabled && !PlateSolveEnabled)
+        if (nothingToDo && !CalEnabled && !PlateSolveEnabled)
             errors.Add("• Both Calibration and Platesolve are disabled — nothing to do.");
-        if (!CalEnabled && PlateSolveEnabled)
-        {
-            // Solving in place edits the header, which a compressed frame can't take.
-            var folders = UseNightPlan
-                ? EnabledPlanRows().Select(r => (r.DisplayName + ": ", r.InputDir.Trim(), r.OutputDir.Trim()))
-                : [("", InputDir.Trim(), OutputDir.Trim())];
-            foreach (var (label, inDir, outDir) in folders)
-            {
-                var fz = CalibrationPipeline.FirstCompressedInput(inDir, outDir);
-                if (fz is not null)
-                    errors.Add($"• {label}Plate solving with Calibration off can't solve compressed (.fz) frames, and {inDir} has some (e.g. {Path.GetFileName(fz)}). " +
-                               "Turn Calibration on (the calibrated copy is solved), or solve uncompressed copies.");
-            }
-        }
-        if (!batch && ScheduleStopEnabled && ParseClock(ScheduleStopTime) is null)
-            errors.Add($"• Schedule Stop time '{ScheduleStopTime}' is not valid.  Please use HH:MM in 24-hour format.");
         return errors;
     }
 
@@ -780,6 +799,12 @@ public partial class ProcessingViewModel : ViewModelBase
                 // The time has already passed today (it rolled to tomorrow) — ask rather than
                 // silently scheduling a day ahead.
                 var choice = AskStartPassedFunc is null ? ScheduleChoice.Tomorrow : await AskStartPassedFunc(t);
+                // A session may have been opened on the folder while the question was on the screen.
+                if (choice is ScheduleChoice.Now or ScheduleChoice.Tomorrow && Validate(batch: false) is { Count: > 0 } late)
+                {
+                    if (ShowErrorFunc is not null) await ShowErrorFunc("Cannot Start", string.Join("\n", late));
+                    return;
+                }
                 if (choice == ScheduleChoice.Now) BeginMonitoring();
                 else if (choice == ScheduleChoice.Tomorrow) ArmScheduledStart(target.Value);
             }
@@ -869,11 +894,14 @@ public partial class ProcessingViewModel : ViewModelBase
         var p = _monitor;
         _monitor = null;
         p?.Cancel();
+        // A Batch's hub processes nothing itself; its rows' summaries come from CancelPlanRuns.
+        int skipped = p?.Skipped ?? 0;
+        if (p is not null && !UseNightPlan && p.Summary() is { Length: > 0 } sum) _log.Info("Summary: " + sum);
         CancelPlanRuns(RowState.Ended);
         IsMonitoring = false;
         StopStatus = "";
         StopElapsedTimer();
-        SetStatus("● Idle", BrushHint);
+        SetStatus("● Idle" + SkippedNote(skipped), skipped > 0 ? BrushWarn : BrushHint);
         _log.Info("Monitoring STOPPED");
         _log.Info(new string('=', 60));
         SaveSettings();
@@ -920,6 +948,8 @@ public partial class ProcessingViewModel : ViewModelBase
             _lastStopText = null;
         }
     }
+
+    private static string SkippedNote(int n) => n == 0 ? "" : $" — {n} calibration frame{(n == 1 ? "" : "s")} skipped";
 
     private static string Countdown(TimeSpan r)
     {
@@ -999,7 +1029,8 @@ public partial class ProcessingViewModel : ViewModelBase
         IsBatchRunning = false;
         StopElapsedTimer();
         if (failed) SetStatus("✗ Missing calibration master", BrushErr);
-        else SetStatus(cancelled ? "● Idle (batch cancelled)" : "● Idle", BrushHint);
+        else SetStatus((cancelled ? "● Idle (batch cancelled)" : "● Idle") + SkippedNote(p.Skipped), p.Skipped > 0 ? BrushWarn : BrushHint);
+        if (!failed) _log.Info("Summary: " + p.Summary());
         _log.Info(cancelled ? "Process Existing Files CANCELLED" : "Process Existing Files DONE");
         _log.Info(new string('=', 60));
     }
@@ -1067,6 +1098,7 @@ public partial class ProcessingViewModel : ViewModelBase
         _ticker.Stop();
         if (_batch is not null) CancelBatch();
         if (IsMonitoring || IsArmed) StopMonitorCore();
+        ShutdownOrbit();
         ActivityLogService.Instance.LineAdded -= OnLogLine;
         SaveSettings();
     }

@@ -190,6 +190,18 @@ public class AppConfig
     public string MasterScaleBias { get; set; } = "";
     public string MasterScaleDark { get; set; } = "";
 
+    // Orbit (#35)
+    /// <summary>Other ArtTrail apps on this PC may ask FITS Calibrator to open watch sessions.</summary>
+    public bool AllowOrbit { get; set; }
+    /// <summary>The same, for paired computers on the local network. Needs <see cref="AllowOrbit"/>.</summary>
+    public bool AllowOrbitLan { get; set; }
+    /// <summary>Off: a session ends when the app that opened it says so, and only then.</summary>
+    public bool OrbitIdleEnd { get; set; }
+    /// <summary>With <see cref="OrbitIdleEnd"/>: a session ends by itself after this long with no new frames.</summary>
+    public int OrbitIdleMinutes { get; set; } = 120;
+    /// <summary>Not saved: the Schedule Stop time when it is ticked and valid, else null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public volatile string? ScheduleStopLive;
+
     // App
     public bool CheckForUpdatesAtStartup { get; set; } = true;
     public string SkippedUpdateVersion { get; set; } = "";

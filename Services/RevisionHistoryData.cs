@@ -11,6 +11,18 @@ public static class RevisionHistoryData
 {
     public static readonly RevisionEntry[] All =
     [
+        new("3.2.0", "",
+        [
+            "• New (#35): Orbit, the link between ArtTrail apps. With Tools → Settings → Orbit → Allow Orbit connections ticked (off by default), another app can ask FITS Calibrator to watch a folder. The Live Calibration plugin for NINA does this at the start of a target and ends the session after it.",
+            "• NINA can be on another computer: tick Allow Orbit connections from other computers, press Pair a Computer and type the code in NINA. The connection is encrypted, only paired computers on the local network are answered, and either side can unpair.",
+            "• An Orbit session uses the masters, plate solving and output settings the Data and Plate Solve tabs have when it opens, and changes none of them. It calibrates only the frames that arrive after it was opened: earlier nights in the same folder are left alone. Several sessions can be open at once. The Run tab lists them with their counts.",
+            "• A session ends when the other app ends it, or with the End button on the Run tab. The frames it has are finished first, and the log gives the totals. Settings → Orbit can also end sessions that get no new frames; that is off unless you tick it. If the lights don't match the masters, that session stops and the others carry on.",
+            "• In a session, a frame whose file goes away before its turn (the network connection dropped, or its folder was renamed) is processed when it is found again. One that never comes back is counted as failed and named.",
+            "• Fixed (#36): bias, dark, flat and dark-flat frames under the input folder were calibrated as if they were lights. They are now skipped: when IMAGETYP says so, and also when IMAGETYP says light (or is missing) but the file name, or a folder between the input folder and the file, has the word bias, dark, flat or dark-flat. A LIGHT folder nearer the file settles it, so a target folder called Dark Nebula is safe. This applies to Process Existing Files, Monitor, the Batch and Check Masters, with or without calibration.",
+            "• Skipped calibration frames are named in Errors & Warnings with the reason, and counted in the status line and in a new summary line at the end of each run.",
+            "• Changed: Start Monitoring refuses a folder that an open Orbit session is already watching, and the other way round, so no frame is calibrated twice.",
+            "• Changed: on the Run tab the list of folders scrolls when it is long, so the logs stay in view in a small window.",
+        ]),
         new("3.1.0", "2026-12-27",
         [
             "• New (#30, #31): reads tile-compressed FITS (.fz, .fits.fz): RICE_1, GZIP_1 and GZIP_2, the types NINA writes as RICE, GZIP1 and GZIP2, for integer camera frames and rounded (quantized) floating-point frames. Lights, darks, flats, bias frames and masters can all be .fz, on every tab, in a Batch and in the folder watcher. Pixels are identical to what astropy reads. HCOMPRESS_1 and PLIO_1 are not supported and are reported with a clear message.",

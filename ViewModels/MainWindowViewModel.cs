@@ -34,7 +34,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>True while anything is processing (Monitor, a batch, a scheduled start, or a
     /// master build) — the window asks before closing.</summary>
-    public bool IsBusy => Processing.IsBusy || Masters.IsBuilding;
+    public bool IsBusy => Processing.IsBusy || Processing.HasOpenSessions || Masters.IsBuilding;
 
     public void Shutdown()
     {

@@ -57,7 +57,7 @@ public partial class MainWindow : Window
                 e.Cancel = true;
                 bool ok = await ConfirmAsync(
                     "Processing in progress",
-                    "FITS Calibrator is still running (Monitor, Process Existing Files, a scheduled start or a master build).\n\n" +
+                    "FITS Calibrator is still running (Monitor, Process Existing Files, a scheduled start, an Orbit session or a master build).\n\n" +
                     "Closing now will stop it. Close anyway?");
                 if (ok)
                 {
@@ -634,6 +634,29 @@ public partial class MainWindow : Window
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content               = new SettingsView { DataContext = settingsVm },
         };
+        win.Show(this);
+    }
+
+    private void OnOrbitSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        Window? win = null;
+        if (DataContext is not MainWindowViewModel main) return;
+        var orbitVm = new OrbitSettingsViewModel(main.Processing.Orbit, main.Processing.ApplyOrbitSettings)
+        {
+            CloseCallback = () => win?.Close(),
+        };
+        win = new Window
+        {
+            Title                 = "Settings — Orbit",
+            Width                 = 620,
+            Height                = 640,
+            MinWidth              = 420,
+            MinHeight             = 300,
+            CanResize             = true,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content               = new OrbitSettingsView { DataContext = orbitVm },
+        };
+        win.Closed += (_, _) => orbitVm.Closed();
         win.Show(this);
     }
 

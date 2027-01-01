@@ -81,7 +81,11 @@ public partial class ProcessingViewModel
     {
         List<(NightPlanRowViewModel Row, CalibrationPipeline P)> runs;
         lock (_planRuns) { runs = _planRuns.ToList(); _planRuns.Clear(); }
-        foreach (var (_, p) in runs) p.Cancel();
+        foreach (var (r, p) in runs)
+        {
+            p.Cancel();
+            if (p.Summary() is { Length: > 0 } sum) _log.Info($"[{r.DisplayName}] {sum}");
+        }
         foreach (var r in _rowStates.Keys.ToList())
             if (_rowStates[r].State is RowState.Watching or RowState.Waiting or RowState.Processing or RowState.Queued)
                 SetRow(r, activeBecomes);
@@ -92,7 +96,7 @@ public partial class ProcessingViewModel
         p.CountersChanged += (c, s) => Dispatcher.UIThread.Post(() =>
         {
             r.CalDone = c.Done; r.CalFailed = c.Failed; r.CalTotal = c.Total;
-            r.PsDone = s.Done; r.PsFailed = s.Failed; r.PsTotal = s.Total;
+            r.PsDone = s.Done; r.PsFailed = s.Failed; r.PsTotal = s.Total; r.Skipped = p.Skipped;
             ShowRow(r);
             UpdatePlanTotals();
         });
@@ -247,6 +251,7 @@ public partial class ProcessingViewModel
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);   // counters posted by the row land first
                 SetRow(r, hub.IsCancelled ? RowState.Cancelled : child.IsCancelled ? RowState.Declined : RowState.Done);
                 lock (_planRuns) _planRuns.RemoveAll(x => x.P == child);
+                log.Info(child.Summary());
                 child.Dispose();
             }
 

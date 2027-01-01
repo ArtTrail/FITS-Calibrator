@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FitsCalibrator.ViewModels"
+             x:DataType="vm:OrbitSettingsViewModel"
+             x:Class="FitsCalibrator.Views.OrbitSettingsView">
+
+    <DockPanel>
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BrushSep}" BorderThickness="0,1,0,0">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="16,8,16,10">
+            <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="80"/>
+            <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" MinWidth="80"/>
+        </StackPanel>
+    </Border>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
+        <StackPanel Margin="16,12,16,12" Spacing="8">
+            <TextBlock Classes="h2" Text="Orbit"/>
+            <TextBlock Classes="hint" TextWrapping="Wrap"
+                       Text="Orbit lets other ArtTrail apps ask FITS Calibrator to do something. The Live Calibration plugin for NINA uses it to start a calibration session at the beginning of a target and end it afterwards."/>
+            <CheckBox IsChecked="{Binding AllowOrbit}"
+                      ToolTip.Tip="Off: FITS Calibrator answers no other app. Turning it off ends any open sessions; the frames they already have are finished.">
+                <TextBlock Text="Allow Orbit connections" TextWrapping="Wrap"/>
+            </CheckBox>
+            <CheckBox IsChecked="{Binding AllowLan}" IsEnabled="{Binding AllowOrbit}"
+                      ToolTip.Tip="For NINA on another computer. Only computers you have paired are answered, and only on your local network. The connection is encrypted.">
+                <TextBlock Text="Allow Orbit connections from other computers" TextWrapping="Wrap"/>
+            </CheckBox>
+
+            <Rectangle Height="1" Fill="{StaticResource BrushSep}" Margin="0,4"/>
+
+            <TextBlock Classes="h2" Text="Paired computers"/>
+            <TextBlock Text="{Binding ThisComputer}" TextWrapping="Wrap"/>
+            <TextBlock Classes="hint" Text="None yet." IsVisible="{Binding NonePaired}"/>
+            <ItemsControl ItemsSource="{Binding Paired}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PairedComputerRow">
+                        <DockPanel Margin="0,0,0,4">
+                            <Button DockPanel.Dock="Right" Classes="toolbar" Content="Unpair" Margin="8,0,0,0"
+                                    Command="{Binding $parent[ItemsControl].((vm:OrbitSettingsViewModel)DataContext).UnpairCommand}" CommandParameter="{Binding Id}"
+                                    ToolTip.Tip="This computer is refused from now on, until you pair it again."/>
+                            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center"><Run Text="{Binding Machine}" FontWeight="SemiBold"/><Run Text="   "/><Run Text="{Binding Since}" Foreground="{StaticResource BrushHint}"/></TextBlock>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="toolbar" Content="Pair a Computer" Command="{Binding PairCommand}" IsEnabled="{Binding CanPair}" HorizontalAlignment="Left"
+                    ToolTip.Tip="Saves these settings and shows a code to type on the other computer."/>
+            <Border IsVisible="{Binding HasCode}" BorderBrush="{StaticResource BrushAccent}" BorderThickness="1" CornerRadius="4" Padding="12,8">
+                <StackPanel Spacing="4">
+                    <TextBlock TextWrapping="Wrap" Text="Type this code on the other computer. In NINA: Plugins → Live Calibration → Pair."/>
+                    <SelectableTextBlock Text="{Binding Code}" FontSize="30" FontFamily="Consolas,Menlo,monospace" FontWeight="Bold" Foreground="{StaticResource BrushAccent}"/>
+                    <TextBlock Classes="hint" Text="{Binding CodeTime}"/>
+                    <Button Classes="toolbar" Content="Cancel Pairing" Command="{Binding StopPairingCommand}" HorizontalAlignment="Left"/>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding PairResult}" TextWrapping="Wrap" IsVisible="{Binding HasPairResult}"/>
+            <TextBlock Classes="hint" TextWrapping="Wrap"
+                       Text="The first time, Windows may ask whether FITS Calibrator may use the network: allow private networks."/>
+
+            <Rectangle Height="1" Fill="{StaticResource BrushSep}" Margin="0,4"/>
+
+            <TextBlock Classes="h2" Text="Sessions"/>
+            <TextBlock Classes="hint" TextWrapping="Wrap"
+                       Text="A session ends when the app that started it ends it (in NINA, the End FITS Calibrator Session instruction), or with the End button on the Run tab."/>
+            <CheckBox IsChecked="{Binding IdleEnd}"
+                      ToolTip.Tip="For sessions NINA never ended, because the sequence was stopped or the PC crashed. A session also ends at the Run tab's Schedule Stop time, if that is ticked, and after 12 hours if no frame ever came.">
+                <TextBlock Text="Also end a session after this many minutes with no new frames" TextWrapping="Wrap"/>
+            </CheckBox>
+            <NumericUpDown Value="{Binding IdleMinutes}" Minimum="10" Maximum="720" Increment="10" FormatString="0" Width="150" HorizontalAlignment="Left" IsEnabled="{Binding IdleEnd}"
+                           ToolTip.Tip="Counted from the last frame. 10 to 720 minutes. Make it longer than any pause you expect, such as waiting for clouds: frames that arrive after a session has ended are not calibrated."/>
+        </StackPanel>
+    </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -38,7 +38,7 @@ public partial class NightPlanRowViewModel : ObservableObject
     [ObservableProperty] private bool _editable = true;
 
     // Counters of the current run, for the status line and the Run tab's totals.
-    internal int CalDone, CalFailed, CalTotal, PsDone, PsFailed, PsTotal;
+    internal int CalDone, CalFailed, CalTotal, PsDone, PsFailed, PsTotal, Skipped;
 
     /// <summary>The name used in the log: the Name box, or one guessed from the input folder.</summary>
     public string DisplayName => Name.Trim().Length > 0 ? Name.Trim() : GuessedName;
@@ -71,10 +71,11 @@ public partial class NightPlanRowViewModel : ObservableObject
         var bits = new System.Collections.Generic.List<string>();
         if (cal) bits.Add($"{CalDone} calibrated" + (CalFailed > 0 ? $" ({CalFailed} failed)" : ""));
         if (ps) bits.Add($"{PsDone} solved" + (PsFailed > 0 ? $" ({PsFailed} failed)" : ""));
+        if (Skipped > 0) bits.Add($"{Skipped} calibration frame{(Skipped == 1 ? "" : "s")} skipped");
         return string.Join(" · ", bits);
     }
 
-    internal void ResetCounts() { CalDone = CalFailed = CalTotal = PsDone = PsFailed = PsTotal = 0; }
+    internal void ResetCounts() { CalDone = CalFailed = CalTotal = PsDone = PsFailed = PsTotal = Skipped = 0; }
 
     internal void SetStatus(string text, IBrush brush) { Status = text; StatusBrush = brush; }
 

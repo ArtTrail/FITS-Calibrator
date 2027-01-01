@@ -423,9 +423,52 @@ While the Batch is chosen, the Data tab says so above its Input and Output Direc
 
 Before either kind of run starts, the settings are checked, and anything missing is listed: the Input Directory must exist, the Output Directory must be set (with a Batch: at least one row ticked, each ticked row with an input and an output folder), each chosen plate solver must be found when Plate Solve is on, at least one master must be set when Calibration is on, dark scaling needs a dark and a master bias, Dark flats (when ticked) needs a dark-flat file or folder, at least one of Calibration and Plate Solve must be on, and the Schedule Stop time must be a valid time.
 
+### Calibration frames among the lights
+
+The Input Directory may also hold bias, dark or flat frames, for example in a `darks` subfolder. They are not lights, so a run skips them. A frame is skipped when:
+
+- its `IMAGETYP` says bias, dark, flat or dark-flat; or
+- its `IMAGETYP` says light, or is missing, but its file name says bias, dark, flat or dark-flat (some capture programs write `LIGHT` into every frame), unless it is in a `LIGHT` folder and its `IMAGETYP` says light; or
+- the same, but a folder between the Input Directory and the file says so. The folder nearest the file counts first, and a `LIGHT` folder settles it: `Dark Nebula\2026-12-30\LIGHT\R` holds lights.
+
+Only whole words count (`darks_60s`, `MasterDark` and `FlatWizard` do, `Tobias` doesn't). The skipped files are named in Errors & Warnings with the reason, and counted in the status line and in the summary at the end of the run. If a light is skipped by mistake, rename the file or folder. Check Masters leaves out the same frames.
+
+### Orbit sessions (NINA)
+
+**Orbit** is the link between ArtTrail apps. With it, another app, on this computer or another one, can ask FITS Calibrator to watch a folder. The **Live Calibration** plugin for NINA does this: its Start instruction opens a session at the beginning of a target, and its End instruction ends it. Each target can have its own session, so you don't set up a Batch beforehand.
+
+To allow it, tick **Tools → Settings → Orbit → Allow Orbit connections**. It is off by default.
+
+**If NINA runs on another computer**, pair the two once:
+
+1. In FITS Calibrator, open **Tools → Settings → Orbit**. Tick **Allow Orbit connections** and **Allow Orbit connections from other computers**, then press **Pair a Computer**. It saves these settings and shows a code. If Windows asks whether FITS Calibrator may use the network, allow private networks.
+2. In NINA, open **Plugins → Live Calibration**. Press **Find** (or type this computer's name or IP address), type the code and press **Pair**. A code works once and for 5 minutes.
+3. Still in NINA, fill in **Folders on both computers**: the folder NINA saves to, and the same folder as the FITS Calibrator computer opens it, for example `D:\NINA Acquisitions` and `W:\NINA Acquisitions`. FITS Calibrator must be able to open it, so it has to be shared on the network.
+4. Press **Test connection**.
+
+In NINA, the Output folder is then a folder as the FITS Calibrator computer sees it. FITS Calibrator can't be started from another computer: leave it open. The connection is encrypted, only paired computers are answered, and only on your local network. Either computer can end the pairing with **Unpair**. Unpairing, or turning off connections from other computers, also ends the sessions that computer opened, once the frames they have are finished.
+
+While there are sessions, the Run tab lists them under **Orbit sessions**, with their folders and counts:
+
+![Run tab with two Orbit sessions](Docs/images/run_orbit.png)
+
+- A session uses the masters, plate solving, compression and filter-folder settings that the Data and Plate Solve tabs have when it opens. Changing them later affects the next session, not an open one.
+- **Only frames that arrive after the session opened are calibrated.** The watched folder is usually the target's top folder, which also holds earlier nights; those are left alone. Use Process Existing Files for frames that were already there.
+- Subfolders are watched too, so NINA's new date folder at 0h UTC and its filter folders are found. A folder that doesn't exist yet is waited for.
+- The settings are checked first, as for Start. If something is wrong (a missing master, a folder that can't be reached), the session is refused and the reason is shown in NINA.
+- If the lights don't match the masters, that session stops, with the problem in Errors & Warnings. The others carry on.
+- When a session is ended, the frames it has are finished first, and it keeps looking for one more minute in case the last frame is still being saved. The log then gives the totals.
+- A session ends when NINA runs the End instruction. If that never happens, for example because the sequence was stopped, press **End** beside the session. If you'd rather have forgotten sessions end by themselves, tick **Also end a session after this many minutes with no new frames** in Settings → Orbit. They then also end at **Schedule Stop** if that is ticked, and after 12 hours if no frame ever came.
+- If a frame's file goes away before its turn, because the network connection dropped or its folder was renamed, it is processed when it is found again. A session that has been ended waits up to 5 minutes for such frames. Frames that don't come back are counted as failed and named in Errors & Warnings.
+- Some network folders can't report new files. The log says so, and the session looks through the folder every 60 seconds instead.
+- Starting a target again whose session is still open carries on with that session. If the settings or the master files have changed since it opened, a new session takes over.
+- Start Monitoring refuses a folder that a session is already watching, and a session is refused for a folder that Monitor is watching, so no frame is calibrated twice. For the same reason a session is refused for a folder that another open session is watching, or one inside it.
+
+To end all sessions at once, untick Allow Orbit connections and Save.
+
 ### Status
 
-The status line shows Idle, Watching, Processing or the scheduled-start countdown, with the elapsed time of the run. **Calibrated** and **Platesolved** count frames that succeeded out of the frames found so far, with the number that failed beside each.
+The status line shows Idle, Watching, Processing or the scheduled-start countdown, with the elapsed time of the run. **Calibrated** and **Platesolved** count frames that succeeded out of the frames found so far, with the number that failed beside each. These are for Monitor and Process Existing Files; Orbit sessions show their own counts.
 
 ### Errors & Warnings and the Activity Log
 
@@ -564,6 +607,10 @@ Each shows whether the solver and its catalog were found. **Save** keeps the cha
 
 **Tools → Settings → General** — Check for updates at startup (and once a day while FITS Calibrator is open). Help → Check for Updates always works. The window also shows the folder where FITS Calibrator keeps its settings (`config.json`) and logs: `%AppData%\FITSCalibrator` on Windows. **Open Folder** opens it.
 
+**Tools → Settings → Orbit** — **Allow Orbit connections** lets other ArtTrail apps, such as the Live Calibration plugin for NINA, open calibration sessions (Section 6). **Allow Orbit connections from other computers** does the same for computers you have paired; **Pair a Computer** shows the code for a new one, and **Unpair** removes one. **Also end a session after this many minutes with no new frames** is an optional safety net for sessions that are never ended. Make it longer than any pause you expect, such as waiting for clouds.
+
+![Tools → Settings → Orbit](Docs/images/orbit_settings.png)
+
 **Tools → Test Dark Scaling** — checks whether your camera's darks scale well before you turn on dark scaling. Choose a master bias, a longer master dark and a shorter master dark (same gain, offset, binning and temperature). The longer dark is scaled down to the shorter one's exposure and compared with the real shorter dark in seven 200 × 200 pixel regions: the centre, the four corners and the left and right edges, each about 50 pixels in from the edge. For each region it shows the sigma-clipped mean of:
 
 - **Scaled error** — the scaled longer dark minus the real shorter dark.
@@ -585,6 +632,9 @@ Scaling works when the scaled error is well under 1 ADU everywhere, including th
 ## 10. Tips and Troubleshooting
 
 - **Nothing happens when a frame arrives.** Check that Monitor is Watching and that the frame is inside the Input Directory (or a subfolder) and has a `.fits`, `.fit`, `.fts` or `.fz` extension.
+- **"Skipped … calibration frames".** Those files are bias, dark or flat frames, or are named like one (Section 6). If they are lights, rename the file or folder.
+- **NINA says FITS Calibrator isn't running with Orbit connections allowed.** Open FITS Calibrator on the same computer and tick Tools → Settings → Orbit → Allow Orbit connections.
+- **NINA says FITS Calibrator on another computer isn't answering.** Check that FITS Calibrator is open there with both Orbit boxes ticked, and that Windows Firewall there allows it on private networks. If NINA's Find shows nothing, type the computer's IP address and the port shown in Settings → Orbit, for example `192.168.1.20:47611`.
 - **Every frame fails to plate-solve.** Check that the status lines on the Plate Solve tab show ✓. If they do, the header RA/DEC is probably wrong: with ASTAP as one of the solvers, leave the blind search ticked, or fix the mount's pointing.
 - **Some frames fail with one solver.** Choose the other solver as the fallback.
 - **"✗ Missing calibration master".** A ticked master file is missing (often moved or renamed) or a raw-frames folder is missing or empty. The Errors & Warnings panel names it.

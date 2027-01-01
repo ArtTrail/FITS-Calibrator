@@ -17,6 +17,16 @@ public static class WhatsNewData
 
     public static readonly WhatsNewEntry[] All =
     [
+        new("3.2.0",
+        [
+            "Orbit: NINA can start and end calibration sessions by itself",
+            "NINA can be on another computer: pair the two once with a code",
+            "Darks, flats and bias among your lights are now skipped",
+        ],
+        [
+            "Each run ends with a summary line in the log",
+            "Run tab: the logs stay in view in a small window",
+        ]),
         new("3.1.0",
         [
             "Batch: calibrate and plate-solve several targets in one run",

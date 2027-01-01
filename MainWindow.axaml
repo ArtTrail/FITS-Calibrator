@@ -27,6 +27,8 @@
                 <MenuItem Header="Settings">
                     <MenuItem Header="Plate Solvers"
                               Click="OnPlateSolverSettingsClick"/>
+                    <MenuItem Header="Orbit"
+                              Click="OnOrbitSettingsClick"/>
                     <MenuItem Header="General"
                               Click="OnSettingsClick"/>
                 </MenuItem>

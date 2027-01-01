@@ -20,6 +20,8 @@ Python. Its calibration reproduces version 2.x (Python/ccdproc) exactly; see the
   whole multi-filter night calibrates in one run. Optionally, calibrated lights go into a folder for each filter.
 - **Batch:** watch or process several target folders in one run, each with its own output folder. A folder whose lights
   don't match the masters stops on its own while the others carry on.
+- **Works with NINA:** over Orbit, the Live Calibration plugin for NINA starts a calibration session for each target and
+  ends it, on the same computer or a paired one (off by default).
 - **Header check before anything is written:** exposure, gain, offset, binning, temperature, filter and size of the masters
   are compared with the lights. **Check Masters** runs the check on its own.
 - **Plate solving** with ASTAP and/or StarFix, plus an optional ASTAP blind search as a last resort. The solved RA/DEC is
@@ -64,11 +66,11 @@ From the [latest release](https://github.com/ArtTrail/FITS-Calibrator/releases/l
 
 | Platform | File |
 |---|---|
-| Windows (installer, self-updating) | `FITSCalibrator-Setup-v3.1.0.exe` |
-| Windows (portable) | `FITSCalibrator-v3.1.0-win-x64.zip` |
-| macOS, Apple silicon | `FITSCalibrator-v3.1.0-osx-arm64.dmg` |
-| macOS, Intel | `FITSCalibrator-v3.1.0-osx-x64.dmg` |
-| Linux | `FITSCalibrator-v3.1.0-linux-x64.zip` |
+| Windows (installer, self-updating) | `FITSCalibrator-Setup-v3.2.0.exe` |
+| Windows (portable) | `FITSCalibrator-v3.2.0-win-x64.zip` |
+| macOS, Apple silicon | `FITSCalibrator-v3.2.0-osx-arm64.dmg` |
+| macOS, Intel | `FITSCalibrator-v3.2.0-osx-x64.dmg` |
+| Linux | `FITSCalibrator-v3.2.0-linux-x64.zip` |
 
 The macOS app is ad-hoc signed, not notarized. The first time, open it with right-click → Open → Open.
 
@@ -80,6 +82,8 @@ In the app: Help → User Guide (it can also be saved as a PDF). Also in this re
 [USER_GUIDE.md](USER_GUIDE.md) and [the PDF](Docs/FITSCalibrator_User_Guide.pdf).
 
 ## Building
+
+[Orbit](https://github.com/ArtTrail/Orbit), the link between ArtTrail apps, is a git submodule: clone with `--recurse-submodules`.
 
 ```
 dotnet build FITSCalibrator.csproj -c Release
@@ -97,6 +101,8 @@ The tests in `Tests/` are console programs (`dotnet run`):
 - `Validation` compares the calibration engine with reference outputs from version 2.2.3, byte for byte. Run `Validation <data folder> <output folder>`. The data folder holds `inputs/` (3 raw lights, a master dark and flat, raw flats in `rawflats_R/`) and `ref/`, which `Tests/Validation/make_ref.py` makes by running the 2.2.3 Python source on those inputs.
 - `Pipeline` runs the batch, missing-master and folder-watch paths end to end.
 - `Features` covers the libraries, scaled darks, filter folders and the Batch.
+- `FrameType` checks that bias, dark and flat frames under the input folder are not calibrated as lights.
+- `Orbit` opens and ends watch sessions through the real Orbit client and server, with a scratch Orbit file.
 - `Compression` covers .fz input through the pipeline, compressed output, master building from .fz frames and the folder watcher.
 
 ## Version history

@@ -8,7 +8,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\FITSCalibrator.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <Version>3.1.0</Version>
+    <Version>3.2.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,6 +17,9 @@
     <Compile Remove="Tests\**" />
     <None Remove="Tests\**" />
     <AvaloniaXaml Remove="Tests\**" />
+    <!-- Orbit (the link between ArtTrail apps) is a git submodule with its own project. -->
+    <Compile Remove="Orbit\**" />
+    <None Remove="Orbit\**" />
     <AvaloniaResource Include="Assets\**" />
     <!-- User Guide screenshots (Help → User Guide shows them; the PDF reads them from disk). -->
     <AvaloniaResource Include="Docs\images\**" />
@@ -24,6 +27,10 @@
     <!-- PDF User Guide (Help → Save User Guide as PDF), built from USER_GUIDE.md by
          tools/build_userguide_pdf.py. -->
     <None Include="Docs\FITSCalibrator_User_Guide.pdf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="Orbit\src\ArtTrail.Orbit\ArtTrail.Orbit.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -261,7 +261,7 @@ string fakeBias = CopyWith(dark1, work, "fake_bias.fits", c => { FitsFile.SetRea
     Check(File.Exists(Path.Combine(outA, "Calibrated", "a1_CAL.fits")), "batch: row A calibrated into its own output folder");
     Check(bStopped is not null && b.IsCancelled && !Directory.Exists(Path.Combine(outB, "Calibrated")), "batch: row B (R lights, V flat) stops alone, nothing written");
     Check(!a.IsCancelled && !hub.IsCancelled, "batch: row A and the hub keep going after B stops");
-    Check(capture.Lines.Any(l => l.StartsWith("[Target B] Header check") && l.Contains("other rows carry on")), "batch: B's mismatch logged as [Target B] … the other rows carry on");
+    Check(capture.Lines.Any(l => l.StartsWith("[Target B] Header check") && l.Contains("other folders carry on")), "batch: B's mismatch logged as [Target B] … the other folders carry on");
     Check(capture.Lines.Any(l => l.StartsWith("[Target A] ") && l.Contains("a1_CAL.fits")), "batch: A's lines start with [Target A]");
     // Pixels identical to a plain single-folder run with the same masters.
     var single = CalibrationEngine.CalibrateLight(Path.Combine(inA, "a1.fits"), null, MasterFrame.Load(dark180), MasterFrame.Load(flatV));

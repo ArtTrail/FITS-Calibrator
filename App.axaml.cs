@@ -28,6 +28,7 @@ public partial class App : Application
             vm.RequestAppExitAction   = () => mainWindow.Close();
 
             desktop.MainWindow = mainWindow;
+            _ = vm.Processing.ApplyOrbitSettings();     // answers other apps if the user allows it
         }
 
         base.OnFrameworkInitializationCompleted();
